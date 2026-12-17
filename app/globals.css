@@ -435,6 +435,7 @@ main {
 .sidebar-item img {
   width: 40px;
   height: 56px;
+  flex-shrink: 0;
   object-fit: cover;
   border-radius: 4px;
 }
@@ -454,6 +455,11 @@ main {
 .sidebar-poster-placeholder svg {
   width: 1rem;
   height: 1rem;
+}
+
+.sidebar-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sidebar-info h4 {

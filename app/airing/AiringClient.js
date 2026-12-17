@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { posterSrc } from '../../lib/artwork';
 import {
   AIRING_SORT_OPTIONS,
   normalizeAiringSort,
@@ -252,7 +253,7 @@ export default function AiringClient({ initialGroups, initialSeason, initialYear
                       <article key={item.anilist_id} className="airing-card">
                         <img
                           className="airing-card-poster"
-                          src={item.cover_image || '/placeholder.png'}
+                          src={posterSrc(item.cover_image)}
                           alt={titleFor(item)}
                           loading="lazy"
                           decoding="async"

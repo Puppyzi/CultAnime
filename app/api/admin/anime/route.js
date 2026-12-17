@@ -49,7 +49,7 @@ export async function PUT(request) {
     const values = [];
     for (const [key, value] of Object.entries(fields)) {
       sets.push(`${key} = ?`);
-      values.push(typeof value === 'object' ? JSON.stringify(value) : value);
+      values.push(value !== null && typeof value === 'object' ? JSON.stringify(value) : value);
     }
     sets.push('updated_at = CURRENT_TIMESTAMP');
     values.push(id);

@@ -2,12 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { artworkSrc } from '../lib/artwork';
 import ScrollRow from './ScrollRow';
 import { FilmIcon, FlameIcon, StarIcon } from './Icons';
 import styles from './MobileDiscoveryRows.module.css';
 
 function Poster({ anime }) {
-  if (!anime.cover_image) {
+  const cover = artworkSrc(anime.cover_image);
+  if (!cover) {
     return (
       <span className={styles.posterPlaceholder} aria-hidden="true">
         <FilmIcon />
@@ -20,7 +22,7 @@ function Poster({ anime }) {
   return (
     <Image
       className={styles.poster}
-      src={anime.cover_image}
+      src={cover}
       alt=""
       width={46}
       height={64}

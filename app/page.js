@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { artworkSrc, backdropSrc } from '../lib/artwork';
 import { mediaFormatLabel } from '../lib/media-format';
 import { shouldShowReleasingBadge } from '../lib/media-status';
 import ScrollRow from '../components/ScrollRow';
@@ -12,7 +13,8 @@ import { ErrorState, useToast } from '../components/Feedback';
 import { fetchJson } from '../lib/client-api';
 
 function SidebarPoster({ anime }) {
-  if (!anime.cover_image) {
+  const cover = artworkSrc(anime.cover_image);
+  if (!cover) {
     return (
       <span className="sidebar-poster-placeholder" aria-hidden="true">
         <FilmIcon />
@@ -20,7 +22,7 @@ function SidebarPoster({ anime }) {
     );
   }
 
-  return <Image src={anime.cover_image} alt={anime.title} width={40} height={56} sizes="40px" />;
+  return <Image src={cover} alt={anime.title} width={40} height={56} sizes="40px" />;
 }
 
 // Owns the rotating featured slide so the 6.5s carousel tick only re-renders
@@ -101,6 +103,7 @@ function HeroCarousel({ heroAnime, history }) {
   }
 
   if (!featured) return null;
+  const backdrop = backdropSrc(featured);
 
   return (
     <div
@@ -110,16 +113,11 @@ function HeroCarousel({ heroAnime, history }) {
       onPointerCancel={handleHeroPointerCancel}
       onPointerLeave={handleHeroPointerCancel}
     >
-      <div key={`hero-bg-${featured.id}`} className="hero-bg">
-        <Image
-          className="hero-bg-image"
-          src={featured.banner_image || featured.cover_image}
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-        />
-      </div>
+      {backdrop && (
+        <div key={`hero-bg-${featured.id}`} className="hero-bg">
+          <Image className="hero-bg-image" src={backdrop} alt="" fill preload sizes="100vw" />
+        </div>
+      )}
       <div className="hero-overlay" />
       <div key={`hero-content-${featured.id}`} className="hero-content">
         <h1>{featured.title}</h1>

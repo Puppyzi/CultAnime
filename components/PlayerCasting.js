@@ -23,13 +23,21 @@ export default function PlayerCasting({ source, loading }) {
     hostname.endsWith('.localhost') ||
     hostname === '[::1]' ||
     /^127\./.test(hostname);
-  const blocked = !source || loopback || loading;
+  // A receiver cannot fetch a loopback URL. Mounting the provider would still
+  // load the external Cast SDK, even with the button disabled.
+  if (!connected && (!source || loopback)) {
+    return (
+      <button type="button" className={styles.button} disabled title="Start casting" aria-label="Start casting">
+        <CastEnterIcon />
+      </button>
+    );
+  }
   return (
     <>
       <GoogleCast src={source || ''} streamType="on-demand" />
       <CastButton
         className={styles.button}
-        disabled={!connected && blocked}
+        disabled={!connected && loading}
         render={(props) => (
           <button
             {...props}

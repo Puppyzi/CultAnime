@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useRouter } from 'next/navigation';
 import { CloseIcon, MenuIcon, SearchIcon } from './Icons';
 import { fetchJson } from '../lib/client-api';
+import { posterSrc } from '../lib/artwork';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -199,7 +200,7 @@ export default function Navbar() {
                 onMouseEnter={() => setActiveResult(results.indexOf(a))}
                 onClick={() => { setShowDropdown(false); setQuery(''); }}
               >
-                {a.cover_image && <img src={a.cover_image} alt={a.title} />}
+                <img src={posterSrc(a.cover_image)} alt="" />
                 <div className="search-result-info">
                   <h4>{a.title}</h4>
                   <p>{a.episodes_total ? `${a.episodes_total} eps` : ''} {a.year ? `• ${a.year}` : ''}</p>

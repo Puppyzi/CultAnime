@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { posterSrc } from '../../lib/artwork';
 import { getDb } from '../../lib/db';
 import { mediaFormatLabel } from '../../lib/media-format';
 
@@ -136,7 +137,7 @@ export default async function AnimeIndexPage({ searchParams }) {
 
                   return (
                     <Link key={item.id} className="index-item" href={`/anime/${item.id}`}>
-                      <img className="index-item-cover" src={item.cover_image || '/placeholder.png'} alt={title} />
+                      <img className="index-item-cover" src={posterSrc(item.cover_image)} alt={title} />
                       <div className="index-item-info">
                         <h3>{title}</h3>
                         {meta && <p>{meta}</p>}

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { posterSrc } from '../../lib/artwork';
 
 const STATUS_LABELS = {
   1: 'Unknown',
@@ -376,7 +377,7 @@ export default function RequestClient({ initialQuery = '' }) {
               <article key={key} className="request-result-card">
                 <img
                   className="request-result-poster"
-                  src={result.poster || '/placeholder.png'}
+                  src={posterSrc(result.poster)}
                   alt={result.title}
                 />
                 <div className="request-result-copy">

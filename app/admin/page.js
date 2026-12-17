@@ -2,6 +2,8 @@
 import EpisodeSkipEditor from '../../components/EpisodeSkipEditor';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { artworkSrc, posterSrc } from '../../lib/artwork';
+import { fetchJson } from '../../lib/client-api';
 import {
   RefreshIcon,
   PlusIcon,
@@ -100,19 +102,22 @@ export default function AdminPage() {
 
   async function searchAnilist() {
     if (!anilistQuery.trim()) return;
-    const res = await fetch(`/api/admin/anilist?q=${encodeURIComponent(anilistQuery)}`);
-    const data = await res.json();
-    setAnilistResults(data.results || []);
+    try {
+      const data = await fetchJson(`/api/admin/anilist?q=${encodeURIComponent(anilistQuery)}`);
+      setAnilistResults(data.results || []);
+    } catch (error) {
+      setAnilistResults([]);
+      showToast(error.message, 'error');
+    }
   }
 
   async function importFromAnilist(anilistId) {
-    const res = await fetch('/api/admin/anilist', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ anilist_id: anilistId }),
-    });
-    const data = await res.json();
-    if (data.anime) {
+    try {
+      const data = await fetchJson('/api/admin/anilist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ anilist_id: anilistId }),
+      });
       setForm({
         ...data.anime,
         genres: Array.isArray(JSON.parse(data.anime.genres || '[]'))
@@ -123,6 +128,8 @@ export default function AdminPage() {
       });
       setAnilistResults([]);
       showToast('Metadata imported from AniList!');
+    } catch (error) {
+      showToast(error.message, 'error');
     }
   }
 
@@ -693,7 +700,7 @@ export default function AdminPage() {
               <div className="admin-anime-list" style={{ marginTop: '1rem' }}>
                 {anilistResults.map(r => (
                   <div key={r.anilist_id} className="admin-anime-item" onClick={() => importFromAnilist(r.anilist_id)} style={{ cursor: 'pointer' }}>
-                    <img src={r.cover_image} alt={r.title} />
+                    <img src={posterSrc(r.cover_image)} alt={r.title} />
                     <div className="info">
                       <h4>{r.title}</h4>
                       <p>{r.year} • {r.format} • {r.episodes || '?'} eps • <StarIcon style={{ color: 'var(--yellow)' }} /> {r.rating}%</p>
@@ -764,7 +771,7 @@ export default function AdminPage() {
                 </select>
               </div>
             </div>
-            {form.cover_image && (
+            {artworkSrc(form.cover_image) && (
               <div style={{ marginTop: '1rem' }}>
                 <img src={form.cover_image} alt="Preview" style={{ width: '100px', borderRadius: '8px' }} />
               </div>
@@ -784,7 +791,7 @@ export default function AdminPage() {
             <div className="admin-anime-list">
               {animeList.map(a => (
                 <div key={a.id} className="admin-anime-item">
-                  <img src={a.cover_image || '/placeholder.png'} alt={a.title} />
+                  <img src={posterSrc(a.cover_image)} alt={a.title} />
                   <div className="info">
                     <h4>{a.title}</h4>
                     <p>{a.episode_count} episodes linked • {a.year || 'N/A'} • <StarIcon style={{ color: 'var(--yellow)' }} /> {a.rating || 'N/A'}%</p>
@@ -817,7 +824,7 @@ export default function AdminPage() {
               <div className="admin-anime-list">
                 {animeList.map(a => (
                   <div key={a.id} className="admin-anime-item" onClick={() => selectAnime(a)} style={{ cursor: 'pointer' }}>
-                    <img src={a.cover_image || '/placeholder.png'} alt={a.title} />
+                    <img src={posterSrc(a.cover_image)} alt={a.title} />
                     <div className="info">
                       <h4>{a.title}</h4>
                       <p>{a.episode_count} episodes</p>

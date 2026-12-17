@@ -57,3 +57,18 @@ test('Cast cannot send a localhost stream to the TV', async ({ page }) => {
   await expect(start).toHaveAttribute('title', 'Start casting');
   expect(await page.evaluate(() => window.castTest.loads)).toEqual([]);
 });
+
+test('localhost playback skips the external Cast sender SDK', async ({ page }) => {
+  const sdkRequests = [];
+  await page.route('**/cast_sender.js*', (route) => {
+    sdkRequests.push(route.request().url());
+    return route.abort();
+  });
+  const state = await preparePlayer(page);
+  await page.goto('/watch/9001/1');
+  await expect
+    .poll(() => page.locator('video').evaluate((video) => video.readyState))
+    .toBeGreaterThanOrEqual(2);
+  expect(sdkRequests).toEqual([]);
+  expect(state.errors).toEqual([]);
+});

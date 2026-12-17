@@ -1,11 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { mediaFormatLabel } from '../../lib/media-format';
 import { mediaStatusBadgeLabel } from '../../lib/media-status';
 import { StarIcon, CloseIcon, BookmarkIcon } from '../../components/Icons';
-import { ContinueWatchingCard } from '../../components/AnimeCard';
+import { CardPoster, ContinueWatchingCard } from '../../components/AnimeCard';
 import { ErrorState, useToast } from '../../components/Feedback';
 import { fetchJson } from '../../lib/client-api';
 
@@ -22,13 +21,7 @@ function WatchlistTitleCard({ item, onRemove }) {
       <div className="anime-card-surface">
         <Link href={`/anime/${item.anime_id}`} className="anime-card-link">
           <div className="anime-card-image-wrap">
-            <Image
-              className="anime-card-image"
-              src={item.cover_image || '/placeholder.png'}
-              alt={item.title}
-              fill
-              sizes="(max-width: 1024px) 40vw, 180px"
-            />
+            <CardPoster cover={item.cover_image} alt={item.title} />
             {(formatLabel || item.episode_count > 0 || statusLabel) && (
               <div className="anime-card-badge">
                 {formatLabel && <span className="badge-format">{formatLabel}</span>}

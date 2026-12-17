@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { ErrorState, useToast } from '../../../components/Feedback';
 import { fetchJson } from '../../../lib/client-api';
+import { backdropSrc, posterSrc } from '../../../lib/artwork';
 import { CalendarIcon, PlayIcon, StarIcon } from '../../../components/Icons';
 
 import SeasonSelector from '../../../components/SeasonSelector';
@@ -432,6 +433,7 @@ function AnimeDetailContent() {
   if (!anime) return <div className="empty-state"><h3>Anime not found</h3></div>;
 
   const episodeTotal = episodeTotalFor(anime);
+  const backdrop = backdropSrc(anime);
   const displayedEpisodes = episodeSort === 'Newest'
     ? [...(anime.episodes || [])].reverse()
     : anime.episodes || [];
@@ -439,13 +441,15 @@ function AnimeDetailContent() {
   return (
     <div>
       <div className="anime-detail-banner">
-        <div className="anime-detail-banner-bg" style={{ backgroundImage: `url(${anime.banner_image || anime.cover_image})` }} />
+        {backdrop && (
+          <div className="anime-detail-banner-bg" style={{ backgroundImage: `url("${backdrop}")` }} />
+        )}
         <div className="anime-detail-banner-gradient" />
       </div>
 
       <div className="anime-detail-content">
         <div>
-          <img className="anime-detail-cover" src={anime.cover_image} alt={anime.title} />
+          <img className="anime-detail-cover" src={posterSrc(anime.cover_image)} alt={anime.title} />
           <div className="anime-detail-actions">
             {anime.episodes?.length > 0 && (
               <Link href={`/watch/${anime.id}/${anime.episodes[0].episode_number}`} className="btn btn-primary" style={{ justifyContent: 'center' }}>

@@ -24,6 +24,10 @@ const season = (number, title = number === 1 ? 'Example' : 'Example Season ' + n
 async function fixture(page, seasons = [season(1), season(3)]) {
   const requests = [];
   const watchlist = [];
+  // Serve the synthetic season artwork for both native and Next.js image URLs.
+  await page.route(/(?:\/|%2F)(?:banner|season)-\d+\.png(?:&|$)/i, (route) =>
+    route.fulfill({ path: 'public/placeholder.svg', contentType: 'image/svg+xml' })
+  );
   await page.route('**/api/anime/900*', (route) => {
     requests.push(route.request().url());
     const id = Number(new URL(route.request().url()).pathname.split('/').pop());
@@ -150,6 +154,44 @@ test.describe('touch season selection', () => {
       await expect(page.getByRole('heading', { name: 'Example', exact: true })).toBeVisible();
     });
   }
+});
+
+test('missing artwork keeps the hero and details usable without invalid image requests', async ({ page }) => {
+  const missing = { ...season(1), banner_image: '', cover_image: '' };
+  const coverOnly = { ...season(2), banner_image: '  ', cover_image: '/window.svg' };
+  const both = { ...season(3), banner_image: '/globe.svg', cover_image: '/window.svg' };
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      /src attribute|ReactDOM\.preload|missing required.*src/.test(message.text())
+    ) {
+      errors.push(message.text());
+    }
+  });
+  await fixture(page, [missing]);
+  await page.route('**/api/anime?*', (route) =>
+    route.fulfill({ json: { anime: [missing, coverOnly, both], total: 3 } })
+  );
+  await page.goto('/');
+  const hero = page.locator('.hero');
+  await hero.getByRole('button', { name: 'Show Example Season 3' }).click();
+  await expect(hero.locator('img')).toHaveAttribute('src', '/globe.svg');
+  await hero.getByRole('button', { name: 'Show Example Season 2' }).click();
+  await expect(hero.locator('img')).toHaveAttribute('src', '/window.svg');
+  await hero.getByRole('button', { name: 'Show Example', exact: true }).click();
+  await expect(hero.getByRole('heading')).toHaveText('Example');
+  await expect(hero.locator('img')).toHaveCount(0);
+  await expect(hero.getByRole('link', { name: 'Watch Now' })).toHaveAttribute('href', '/watch/9001/1');
+  const poster = page.locator('.home-anime-grid img').first();
+  await expect(poster).toHaveAttribute('src', '/placeholder.svg');
+  await expect.poll(() => poster.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+
+  await hero.getByRole('link', { name: 'Details' }).click();
+  await expect(page.locator('.anime-detail-cover')).toHaveAttribute('src', '/placeholder.svg');
+  await expect(page.locator('.anime-detail-banner-bg')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test('homepage requests grouped cards and uses current artwork with an earliest-season link', async ({

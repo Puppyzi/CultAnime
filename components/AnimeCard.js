@@ -2,6 +2,7 @@
 import { memo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { artworkSrc, posterSrc } from '../lib/artwork';
 import { mediaFormatLabel } from '../lib/media-format';
 import { mediaStatusBadgeLabel } from '../lib/media-status';
 import { BookmarkIcon, CloseIcon, PlayIcon, StarIcon } from './Icons';
@@ -32,6 +33,19 @@ function useFlipNavigation(href) {
 }
 
 const CARD_IMAGE_SIZES = '(max-width: 1024px) 40vw, 180px';
+
+export function CardPoster({ cover, alt = '' }) {
+  return (
+    <Image
+      className="anime-card-image"
+      src={posterSrc(cover)}
+      alt={alt}
+      fill
+      loading={artworkSrc(cover) ? 'lazy' : 'eager'}
+      sizes={CARD_IMAGE_SIZES}
+    />
+  );
+}
 
 export const AnimeCard = memo(function AnimeCard({ anime, inWatchlist = false, onWatchlistChange }) {
   const notify = useToast();
@@ -67,13 +81,7 @@ export const AnimeCard = memo(function AnimeCard({ anime, inWatchlist = false, o
     <div className={`anime-card ${isFlipping ? 'card-flip-out' : ''}`}>
       <div className="anime-card-surface">
         <div className="anime-card-image-wrap">
-          <Image
-            className="anime-card-image"
-            src={anime.cover_image || '/placeholder.png'}
-            alt=""
-            fill
-            sizes={CARD_IMAGE_SIZES}
-          />
+          <CardPoster cover={anime.cover_image} />
           <a href={href} onClick={handleClick} onMouseEnter={handleMouseEnter} className="anime-card-image-link" aria-label={anime.title} />
           <div className="anime-card-badge">
             {formatLabel && <span className="badge-format">{formatLabel}</span>}
@@ -142,13 +150,7 @@ export const ContinueWatchingCard = memo(function ContinueWatchingCard({ item, o
       <div className="anime-card-surface">
         <a href={href} onClick={handleClick} onMouseEnter={handleMouseEnter} className="continue-watching-card-link">
           <div className="anime-card-image-wrap">
-            <Image
-              className="anime-card-image"
-              src={item.cover_image || '/placeholder.png'}
-              alt={item.title}
-              fill
-              sizes={CARD_IMAGE_SIZES}
-            />
+            <CardPoster cover={item.cover_image} alt={item.title} />
             {formatLabel && (
               <div className="anime-card-badge">
                 <span className="badge-format">{formatLabel}</span>
