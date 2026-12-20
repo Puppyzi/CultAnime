@@ -214,15 +214,33 @@
   padding-top: 2.3rem;
 }
 
+.library {
+  scroll-margin-top: 1.25rem;
+}
+
 .library .grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 194px), 1fr));
   gap: 1.7rem var(--gap);
+}
+
+.grid > :global(.skeleton) {
+  aspect-ratio: var(--anime-card-poster-ratio);
+}
+
+.libraryToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+
+.libraryToolbar .pager {
+  margin-left: auto;
 }
 
 .filters {
   display: flex;
   gap: 0.5rem;
-  margin-bottom: 1.25rem;
 }
 
 .filters button {
@@ -243,6 +261,37 @@
   color: var(--accent-hover);
   background: var(--accent-dim);
   border-color: var(--accent-glow);
+}
+
+.pageNumbers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.25rem, 1vw, 0.5rem);
+  margin-top: 2rem;
+  color: var(--text-secondary);
+}
+
+.pageNumbers button {
+  min-width: 2.35rem;
+  height: 2.35rem;
+  padding: 0 0.45rem;
+  border-radius: 50%;
+  font-size: 0.92rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--transition);
+}
+
+.pageNumbers button:hover {
+  background: var(--bg-card-hover);
+  color: white;
+}
+
+.pageNumbers button[aria-current] {
+  background: var(--accent);
+  color: var(--bg-root);
+  cursor: default;
 }
 
 .ranking {
@@ -379,9 +428,6 @@
   .loading {
     --columns: 4.2;
   }
-  .library .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 700px) {
@@ -390,9 +436,6 @@
     --columns: 3.25;
     --gap: 0.8rem;
     padding-top: 1.2rem;
-  }
-  .library .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .heading {
     gap: 0.5rem;
@@ -438,11 +481,21 @@
   .loading {
     --columns: 2.32;
   }
-  .library .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .pager {
+  .heading .pager {
     display: none;
+  }
+  .libraryToolbar,
+  .libraryToolbar .pager,
+  .filters {
+    gap: 0.3rem;
+  }
+  .filters button {
+    padding-inline: clamp(0.35rem, 8vw - 1.25rem, 0.8rem);
+  }
+  .pageNumbers button {
+    min-width: 2.1rem;
+    height: 2.1rem;
+    padding: 0 0.25rem;
   }
   .heading:has(.viewHistory) h2 {
     font-size: clamp(1rem, 5vw, 1.18rem);

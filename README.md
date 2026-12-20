@@ -4,6 +4,8 @@ CultAnime is a self-hosted anime streaming UI backed by Jellyfin metadata, local
 
 Library sync imports Jellyfin series and season image tags, content ratings, and episode audio and subtitle languages.
 
+The homepage's All Anime grid lists the full playable library alphabetically, with four rows per page and up to five titles per row. The filters apply to the entire library. Use the arrows beside the filters or the page numbers below the grid. Opening a title and pressing Back restores your place.
+
 Language badges summarize the tracks found across a title. Hover, focus, or tap them for the full list. Episode filters require both selected languages on the same episode. Untagged tracks, commentary, and signs-only subtitles are omitted. Filtering does not change playback preferences.
 
 ## Artwork
@@ -12,6 +14,9 @@ The watchlist chooses artwork when the page loads. A saved series follows the ne
 
 - A watchlist card can use a Jellyfin landscape thumbnail. Otherwise CultAnime pairs a poster with the season or series logo and labels later seasons when the logo is generic.
 - For posters, CultAnime asks Seerr for the exact Jellyfin-supplied TMDB ID and matches the [season number and poster path](https://github.com/seerr-team/seerr/blob/develop/server/models/Tv.ts). If a sequel poster is unavailable, CultAnime tries the Jellyfin season image and the AniList season cover before generic series art. [TMDB can return another language](https://developer.themoviedb.org/docs/image-languages) when English artwork is unavailable.
+- Spotlight picks up to five distinct titles from the 100 most recently added playable series and movies. It leads with the highest-rated title with wide artwork, then prioritizes airing shows, recent unfinished plays, other titles with wide artwork, and finally the remaining titles by rating.
+- Spotlight advances every 10 seconds while visible. Selecting a different title restarts the countdown. Use the pause or play button to control rotation. Spotlight starts paused if your device requests reduced motion.
+- The featured title uses the Jellyfin series or movie logo. If that image is missing or fails, Spotlight tries the latest playable season's logo, then displays the title as text. The title also appears as text while a slow logo loads.
 - Spotlight requests a Jellyfin season or series backdrop sized for the display, up to 3840 pixels wide. The fallbacks are the original TMDB backdrop through Seerr, the AniList banner, then portrait artwork. The carousel requests 320-pixel previews from Jellyfin.
 
 When a new season arrives or an image tag changes, the next library sync updates the image URLs. Browsers can cache tagged Jellyfin images for a day, TMDB redirects for an hour, and temporary poster fallbacks for five minutes. AniList metadata refreshes are eligible every 15 minutes for active or unrated entries and daily for other matched entries. Providers can take longer to publish or refresh artwork. There is no universal publication date for comparing images across providers.

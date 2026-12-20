@@ -2,13 +2,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { mediaFormatLabel } from '../lib/media-format';
-import { shouldShowReleasingBadge } from '../lib/media-status';
 import ScrollRow from '../components/ScrollRow';
 import Spotlight from '../components/Spotlight';
 import { useSeriesWatchlist } from '../components/useSeriesWatchlist';
 import { AnimeCard, CardPoster } from '../components/AnimeCard';
 import ContinueWatchingCard from './ContinueWatchingCard';
-import { ChevronIcon, FilmIcon, FlameIcon, LibraryIcon, StarIcon } from '../components/Icons';
+import Library from './Library';
+import { ChevronIcon, FilmIcon, FlameIcon, StarIcon } from '../components/Icons';
 import { ErrorState, useToast } from '../components/Feedback';
 import { fetchJson } from '../lib/client-api';
 import styles from './home.module.css';
@@ -112,47 +112,9 @@ function TopAnime({ ranked }) {
   );
 }
 
-const FILTERS = {
-  All: () => true,
-  Series: (item) => item.format !== 'MOVIE',
-  Movies: (item) => item.format === 'MOVIE',
-  Airing: shouldShowReleasingBadge,
-};
-
-function Library({ anime, renderCard }) {
-  const [filter, setFilter] = useState('All');
-  const titles = useMemo(() => [...anime].sort((a, b) => a.title.localeCompare(b.title)), [anime]);
-
-  return (
-    <section className={styles.library} aria-label="All Anime">
-      <div className={styles.heading}>
-        <h2>
-          <LibraryIcon /> All Anime
-        </h2>
-        <Link href="/browse">
-          Browse &amp; filter <ChevronIcon />
-        </Link>
-      </div>
-      <div className={styles.filters} role="group" aria-label="Filter library">
-        {Object.entries(FILTERS).map(
-          ([name, match]) =>
-            titles.some(match) && (
-              <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}>
-                {name}
-              </button>
-            )
-        )}
-      </div>
-      <div className={`anime-grid home-anime-grid ${styles.grid}`}>
-        {titles.filter(FILTERS[filter]).map(renderCard)}
-      </div>
-    </section>
-  );
-}
-
 export default function HomePage() {
   const notify = useToast();
-  const [anime, setAnime] = useState([]);
+  const [{ anime, total }, setCatalog] = useState({ anime: [], total: 0 });
   const [history, setHistory] = useState([]);
   const { watchlistIds, updateWatchlist } = useSeriesWatchlist();
   const [loading, setLoading] = useState(true);
@@ -175,7 +137,7 @@ export default function HomePage() {
             return { history: [] };
           }),
         ]);
-        setAnime(animeData.anime || []);
+        setCatalog({ anime: animeData.anime || [], total: animeData.total });
         setHistory(historyData.history || []);
       } catch (loadError) {
         if (loadError.name !== 'AbortError') setError(loadError.message);
@@ -268,7 +230,7 @@ export default function HomePage() {
         )}
         <Shelf title="Recently Added">{anime.slice(0, 12).map(renderCard)}</Shelf>
         <div className={styles.collection}>
-          <Library anime={anime} renderCard={renderCard} />
+          <Library anime={anime} total={total} renderCard={renderCard} />
           <TopAnime ranked={ranked} />
         </div>
       </div>

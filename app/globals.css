@@ -14,7 +14,7 @@
   --bg-tertiary: #1e1e28;
   --bg-card: #191921;
   --bg-card-hover: #242431;
-  --bg-glass: rgb(12 12 18 / 94%);
+  --bg-glass: rgb(19 19 25 / 94%);
   --border: rgb(255 255 255 / 9%);
   --border-hover: rgb(255 255 255 / 18%);
   --text-primary: #f7f7fb;
@@ -41,7 +41,7 @@
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-xl: 20px;
-  --nav-height: 72px;
+  --nav-height: 60px;
   --page-gutter: max(4.25vw, (100vw - 1740px) / 2);
   --transition: 0.15s ease;
   --transition-slow: 0.3s ease;
@@ -147,8 +147,11 @@ select {
 .navbar-tools {
   display: flex;
   align-items: center;
-  gap: clamp(1rem, 2.05vw, 2.5rem);
   height: 100%;
+}
+
+.navbar-tools {
+  gap: clamp(1rem, 2.05vw, 2.5rem);
 }
 
 .navbar-links a,
@@ -164,7 +167,6 @@ select {
   transition: color var(--transition);
 }
 
-.navbar-links a:hover,
 .navbar-tools a:hover,
 .navbar-links a.active {
   color: white;
@@ -193,11 +195,33 @@ select {
   border-left: 1px solid var(--border-hover);
 }
 
+.navbar-menu-toggle:focus-visible,
+.navbar-links a:focus-visible,
+.search-result:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 @media (min-width: 1025px) {
+  .navbar-links {
+    --link-padding: 1rem;
+    margin-inline: calc(-1 * var(--link-padding));
+  }
+
+  .navbar-links a {
+    padding-inline: var(--link-padding);
+  }
+
+  .navbar-links a:is(:hover, :focus-visible) {
+    color: white;
+    background-color: var(--bg-root);
+    outline-offset: -2px;
+  }
+
   .navbar-links a.active::after {
     content: '';
     position: absolute;
-    inset: auto 0 -1px;
+    inset: auto var(--link-padding) -1px;
     height: 3px;
     background: var(--accent);
     border-radius: 3px 3px 0 0;
@@ -242,13 +266,6 @@ select {
   color: var(--text-primary);
   background: var(--bg-card-hover);
   border-color: var(--border-hover);
-}
-
-.navbar-menu-toggle:focus-visible,
-.navbar-links a:focus-visible,
-.search-result:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .navbar-search {

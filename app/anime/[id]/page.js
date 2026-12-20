@@ -29,9 +29,12 @@ function Genres({ genres }) {
 function SeriesHero({ anime, languages, watchlistIds, updateWatchlist, markEpisode }) {
   const [expanded, setExpanded] = useState(false);
   const [failedLogo, setFailedLogo] = useState(false);
+  const [backdropIndex, setBackdropIndex] = useState(0);
   const art = seriesArt(anime);
   const logo = art.logo && !failedLogo;
-  const backdrop = backdropSrc(anime);
+  const backdrop = art.backdrops[backdropIndex];
+  // A CSS background would paint underneath a still-loading Jellyfin image.
+  const fallback = !backdrop && backdropSrc(anime);
   const first = anime.episodes?.[0];
   const movie = anime.format === 'MOVIE';
   const saved = watchlistIds?.has(String(anime.id));
@@ -40,19 +43,18 @@ function SeriesHero({ anime, languages, watchlistIds, updateWatchlist, markEpiso
   return (
     <>
       <header className={styles.hero}>
-        {(backdrop || art.backdrop) && (
+        {(backdrop || fallback) && (
           <div
             className={`anime-detail-banner-bg ${styles.background}`}
-            style={backdrop ? { backgroundImage: `url("${backdrop}")` } : undefined}
+            style={fallback ? { backgroundImage: `url("${fallback}")` } : undefined}
           >
-            {art.backdrop && (
+            {backdrop && (
               <img
-                src={art.backdrop}
+                key={backdrop}
+                src={backdrop}
                 alt=""
                 fetchPriority="high"
-                onError={(event) => {
-                  event.currentTarget.hidden = true;
-                }}
+                onError={() => setBackdropIndex(backdropIndex + 1)}
               />
             )}
           </div>

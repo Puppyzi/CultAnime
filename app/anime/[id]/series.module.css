@@ -33,7 +33,6 @@
   object-fit: cover;
   object-position: center 33%;
 }
-.background img[hidden],
 .facts img[hidden] {
   display: none;
 }

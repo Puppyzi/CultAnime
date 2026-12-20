@@ -1,13 +1,15 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { artworkSrc, backdropSrc, seriesArt } from '../lib/artwork';
 import { mediaFormatLabel } from '../lib/media-format';
 import { shouldShowReleasingBadge } from '../lib/media-status';
-import { ChevronIcon, DetailsIcon, FilmIcon, PlayIcon, SpotlightIcon, StarIcon } from './Icons';
+import { ChevronIcon, DetailsIcon, FilmIcon, PauseIcon, PlayIcon, SpotlightIcon, StarIcon } from './Icons';
 import { CardPoster, WatchlistButton } from './AnimeCard';
 import styles from './Spotlight.module.css';
+
+const ROTATION_MS = 10_000;
 
 function matchesSeason(anime, episode) {
   return (anime.season_ids || [anime.id]).some((id) => String(id) === String(episode.anime_id));
@@ -107,6 +109,33 @@ function Backdrop({ anime }) {
   );
 }
 
+function SpotlightTitle({ title, sources }) {
+  const [index, setIndex] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const source = sources[index];
+  if (!source) return title;
+
+  return (
+    <>
+      <img
+        key={source}
+        className={loaded ? styles.logo : 'sr-only'}
+        src={source}
+        alt={title}
+        draggable={false}
+        fetchPriority="high"
+        onLoad={() => setLoaded(true)}
+        onError={() => setIndex(index + 1)}
+      />
+      {!loaded && (
+        <span className={styles.pendingTitle} aria-hidden="true">
+          {title}
+        </span>
+      )}
+    </>
+  );
+}
+
 function Preview({ anime }) {
   const [failed, setFailed] = useState(false);
   const { backdrop, posters } = seriesArt(anime);
@@ -124,6 +153,11 @@ function Preview({ anime }) {
 export default function Spotlight({ ranked, history, watchlistIds, onWatchlistChange }) {
   const picks = spotlightPicks(ranked, history);
   const [selected, setSelected] = useState(null);
+  const [paused, setPaused] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  const [visible, setVisible] = useState(false);
+  const hero = useRef(null);
   const swipe = useRef(null);
   const index = Math.max(
     0,
@@ -135,7 +169,34 @@ export default function Spotlight({ ranked, history, watchlistIds, onWatchlistCh
   const format = mediaFormatLabel(anime.format);
   const count = anime.episode_count || anime.episodes_total;
   const summary = synopsis(anime.description);
-  const longTitle = anime.title.length > 22;
+  // Spotlight represents the whole series, even when its backdrop comes from a later season.
+  const { logo, seasonLogo } = seriesArt(anime);
+  const logos = [logo, seasonLogo].filter(Boolean);
+
+  const rotating = picks.length > 1 && !paused && visible;
+  const nextId = picks[(index + 1) % picks.length].id;
+
+  useEffect(() => {
+    let inView = false;
+    const update = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      update();
+    });
+    observer.observe(hero.current);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+
+  // A manual slide change starts a fresh interval without restarting on unrelated renders.
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = window.setTimeout(() => setSelected(nextId), ROTATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [rotating, anime.id, nextId]);
 
   function step(direction) {
     setSelected(picks[(index + direction + picks.length) % picks.length].id);
@@ -158,6 +219,7 @@ export default function Spotlight({ ranked, history, watchlistIds, onWatchlistCh
 
   return (
     <section
+      ref={hero}
       className={`hero ${styles.hero}`}
       aria-label="Featured anime"
       aria-roledescription="carousel"
@@ -175,12 +237,18 @@ export default function Spotlight({ ranked, history, watchlistIds, onWatchlistCh
     >
       <Backdrop key={anime.id} anime={anime} />
       <div className={styles.content}>
-        <div className={styles.kicker}>
-          <SpotlightIcon /> Spotlight
+        <div className={logos.length ? styles.logoTitle : undefined}>
+          <div className={styles.kicker}>
+            <SpotlightIcon /> Spotlight
+          </div>
+          <h1
+            className={anime.title.length > 22 ? styles.long : undefined}
+            aria-live={rotating ? 'off' : 'polite'}
+            aria-atomic="true"
+          >
+            <SpotlightTitle key={logos.join('|')} title={anime.title} sources={logos} />
+          </h1>
         </div>
-        <h1 className={longTitle ? styles.long : undefined} aria-live="polite">
-          {anime.title}
-        </h1>
         <div className={styles.metadata}>
           {anime.rating > 0 && (
             <span className={styles.rating}>
@@ -228,6 +296,14 @@ export default function Spotlight({ ranked, history, watchlistIds, onWatchlistCh
 
       {picks.length > 1 && (
         <div className={styles.controls}>
+          <button
+            type="button"
+            className={styles.arrow}
+            onClick={() => setPaused((current) => !current)}
+            aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}
+          >
+            {paused ? <PlayIcon /> : <PauseIcon />}
+          </button>
           <button
             type="button"
             className={styles.arrow}

@@ -152,6 +152,32 @@ describe('series catalog', () => {
     expect(mediaStatusBadgeLabel(series)).toBe('AIRING');
     expect(mediaStatusBadgeLabel({ ...series, latest_episode_count: 12 })).toBe('');
   });
+  it('filters the full library before slicing alphabetical pages, including titles beyond 100', () => {
+    const rows = Array.from({ length: 122 }, (_, index) =>
+      season(index + 1, {
+        jellyfin_id: `show-${index}:season:1`,
+        title: `Story ${String(index + 1).padStart(3, '0')}`,
+        format: index >= 100 ? 'MOVIE' : 'TV',
+        status: index === 99 ? 'RELEASING' : 'FINISHED',
+        episode_count: index === 99 ? 2 : 12,
+      })
+    ).reverse();
+    const options = { sort: 'title', order: 'ASC', limit: 20 };
+    const last = queryAnimeSeries(rows, { ...options, filter: 'All', page: 7 });
+    expect(last).toMatchObject({
+      filters: ['All', 'Series', 'Movies', 'Airing'],
+      total: 122,
+      totalPages: 7,
+      anime: [{ id: 121 }, { id: 122 }],
+    });
+    expect(queryAnimeSeries(rows, { ...options, filter: 'Movies', page: 2 })).toMatchObject({
+      total: 22,
+      totalPages: 2,
+      anime: [{ id: 121 }, { id: 122 }],
+    });
+    expect(queryAnimeSeries(rows, { ...options, filter: 'Airing' }).anime).toMatchObject([{ id: 100 }]);
+    expect(queryAnimeSeries(rows, { ...options, filter: 'Series' }).totalPages).toBe(5);
+  });
   it('reads downloaded counts and first playable episode without changing records', () => {
     const db = new Database(':memory:');
     try {

@@ -24,6 +24,14 @@ export function PlayIcon(props) {
   );
 }
 
+export function PauseIcon(props) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+    </SvgIcon>
+  );
+}
+
 export function PlayOutlineIcon(props) {
   return (
     <OutlineIcon {...props}>

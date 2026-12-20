@@ -110,6 +110,41 @@
   font-size: clamp(2.2rem, 3.3vw, 3.8rem);
 }
 
+/* Keep the label close to wide logos and reserve room for tall ones without moving the controls. */
+.logoTitle {
+  --logo-height: clamp(8rem, 12vw, 14.5rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: calc(var(--logo-height) + 3.25rem);
+}
+
+.logo {
+  width: clamp(20rem, 29vw, 33rem);
+  max-height: var(--logo-height);
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 45%)) drop-shadow(0 3px 6px rgb(0 0 0 / 70%));
+}
+
+/* Only show text on slow connections so it doesn't flash before a cached logo. */
+.logoTitle:has(.pendingTitle) {
+  animation: waitForLogo 0s 500ms backwards;
+}
+
+.pendingTitle {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@keyframes waitForLogo {
+  from {
+    opacity: 0;
+  }
+}
+
 .metadata {
   flex-wrap: wrap;
   gap: 0.35rem 0.85rem;
@@ -373,6 +408,15 @@
 
   .content h1.long {
     font-size: clamp(1.7rem, 5.25vw, 2.25rem);
+  }
+
+  .logoTitle {
+    --logo-height: clamp(7.5rem, 33vw, 9rem);
+    min-height: calc(var(--logo-height) + 2.55rem);
+  }
+
+  .logo {
+    width: min(74vw, 22rem);
   }
 
   .kicker {

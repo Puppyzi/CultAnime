@@ -26,7 +26,10 @@ export async function GET(request) {
     const offset = (page - 1) * limit;
 
     if (searchParams.get('group') === 'series') {
-      return NextResponse.json(queryAnimeSeries(readAnimeSeriesRows(db), { search, genre, sort, order, page, limit }));
+      const filter = searchParams.get('filter');
+      return NextResponse.json(
+        queryAnimeSeries(readAnimeSeriesRows(db), { search, genre, filter, sort, order, page, limit })
+      );
     }
 
     let query = `

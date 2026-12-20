@@ -318,6 +318,54 @@ test.describe('touch season selection', () => {
   }
 });
 
+test('detail pages never paint a fallback banner while the library backdrop loads', async ({ page }) => {
+  await fixture(page, [{ ...season(1), library_media: '{"backdrop":"wide"}' }]);
+  const fallbacks = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/banner-1.png')) fallbacks.push(request.url());
+  });
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/artwork/9001/backdrop?*', async (route) => {
+    await pending;
+    await route.fulfill({ path: 'public/globe.svg', contentType: 'image/svg+xml' });
+  });
+  await page.goto('/anime/9001', { waitUntil: 'domcontentloaded' });
+  const banner = page.locator('.anime-detail-banner-bg');
+  const image = banner.locator('img');
+  await expect(image).toHaveAttribute('src', '/api/artwork/9001/backdrop?v=wide');
+  await expect(image).toHaveJSProperty('complete', false);
+  await expect(banner).toHaveCSS('background-image', 'none');
+  release();
+  await image.evaluate((img) => img.decode());
+  await expect(image).toBeVisible();
+  await expect(banner).toHaveCSS('background-image', 'none');
+  expect(fallbacks).toEqual([]);
+});
+
+test('a failed season backdrop tries the series before the fallback banner', async ({ page }) => {
+  const item = {
+    ...season(1),
+    library_media: JSON.stringify({ backdrop: 'series', season: { number: 1, backdrop: 'season' } }),
+  };
+  await fixture(page, [item]);
+  const requests = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/api/artwork/') || path === '/banner-1.png') requests.push(path);
+  });
+  await page.route('**/api/artwork/**', (route) => route.fulfill({ status: 404 }));
+  await page.goto('/anime/9001');
+  const banner = page.locator('.anime-detail-banner-bg');
+  await expect(banner).toHaveCSS('background-image', /banner-1\.png/);
+  await expect(banner.locator('img')).toHaveCount(0);
+  await expect
+    .poll(() => requests)
+    .toEqual(['/api/artwork/9001/season-backdrop', '/api/artwork/9001/backdrop', '/banner-1.png']);
+});
+
 test('missing artwork keeps the hero and details usable without invalid image requests', async ({ page }) => {
   const missing = { ...season(1), banner_image: '', cover_image: '' };
   const coverOnly = { ...season(2), banner_image: '  ', cover_image: '/window.svg' };
