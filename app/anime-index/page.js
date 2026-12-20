@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { posterSrc } from '../../lib/artwork';
+import { ChevronIcon, StarIcon } from '../../components/Icons';
+import styles from './index.module.css';
+import { CardPoster } from '../../components/AnimeCard';
 import { getDb } from '../../lib/db';
 import { mediaFormatLabel } from '../../lib/media-format';
 
@@ -27,87 +29,81 @@ function metaFor(anime) {
   const format = mediaFormatLabel(anime.format);
 
   if (format) parts.push(format);
-  if (episodeTotal) parts.push(`${episodeTotal} EP`);
+  if (episodeTotal && anime.format !== 'MOVIE') {
+    parts.push(`${episodeTotal} ${episodeTotal === 1 ? 'episode' : 'episodes'}`);
+  }
   if (anime.year) parts.push(String(anime.year));
-  if (anime.rating) parts.push(`${anime.rating}%`);
-
-  return parts.join(' / ');
+  return parts.join(' · ');
 }
 
 function normalizeSelectedLetter(searchParams) {
-  const rawLetter = Array.isArray(searchParams?.letter)
-    ? searchParams.letter[0]
-    : searchParams?.letter;
+  const rawLetter = Array.isArray(searchParams?.letter) ? searchParams.letter[0] : searchParams?.letter;
   if (!rawLetter) return null;
 
   const letter = String(rawLetter).trim().toUpperCase();
   return INDEX_GROUPS.includes(letter) ? letter : null;
 }
 
-function parseJsonList(value) {
-  try {
-    return JSON.parse(value || '[]');
-  } catch {
-    return [];
-  }
-}
-
 function loadAnime() {
-  const db = getDb();
-  const rows = db.prepare('SELECT * FROM anime ORDER BY title COLLATE NOCASE ASC').all();
-  const countEpisode = db.prepare('SELECT COUNT(*) as count FROM episodes WHERE anime_id = ?');
-
-  return rows.map(anime => ({
-    ...anime,
-    genres: parseJsonList(anime.genres),
-    studios: parseJsonList(anime.studios),
-    episode_count: countEpisode.get(anime.id)?.count || 0,
-  }));
+  return getDb()
+    .prepare(
+      `
+    SELECT a.id, a.title, a.title_romaji, a.title_english, a.cover_image, a.library_media,
+           a.episodes_total, a.year, a.rating, a.format, COUNT(e.id) AS episode_count
+    FROM anime a LEFT JOIN episodes e ON e.anime_id = a.id
+    GROUP BY a.id ORDER BY a.title COLLATE NOCASE
+  `
+    )
+    .all();
 }
 
 export default async function AnimeIndexPage({ searchParams }) {
   const params = await searchParams;
   const selectedLetter = normalizeSelectedLetter(params);
   const anime = loadAnime();
-  const grouped = Object.fromEntries(INDEX_GROUPS.map(letter => [letter, []]));
+  const grouped = Object.fromEntries(INDEX_GROUPS.map((letter) => [letter, []]));
 
-  anime.forEach(item => {
+  anime.forEach((item) => {
     grouped[groupFor(titleFor(item))].push(item);
   });
 
-  const populatedGroups = INDEX_GROUPS.filter(letter => grouped[letter].length > 0);
+  const populatedGroups = INDEX_GROUPS.filter((letter) => grouped[letter].length > 0);
   const visibleGroups = selectedLetter
-    ? (grouped[selectedLetter].length > 0 ? [selectedLetter] : [])
+    ? grouped[selectedLetter].length > 0
+      ? [selectedLetter]
+      : []
     : populatedGroups;
   const visibleCount = selectedLetter ? grouped[selectedLetter].length : anime.length;
 
   return (
-    <div className="index-page">
-      <header className="index-header">
-        <div>
-          <p className="index-kicker">Library</p>
-          <h1>Anime Index</h1>
-        </div>
-        <span className="index-count">{visibleCount} series</span>
+    <div className="browse-page">
+      <header className={`browse-header ${styles.header}`}>
+        <h1>Anime Index</h1>
+        <span>
+          {visibleCount} {visibleCount === 1 ? 'title' : 'titles'}
+        </span>
       </header>
 
-      <nav className="index-letters" aria-label="Anime index letters">
-        <a className={`index-all-link ${selectedLetter ? '' : 'active'}`} href="/anime-index">
+      <nav className={styles.letters} aria-label="Anime index letters">
+        <Link href="/anime-index" aria-current={!selectedLetter ? 'page' : undefined} prefetch={false}>
           All
-        </a>
-        {INDEX_GROUPS.map(letter => grouped[letter]?.length > 0 ? (
-          <a
-            key={letter}
-            className={`index-letter-link ${selectedLetter === letter ? 'active' : ''}`}
-            href={`/anime-index?letter=${encodeURIComponent(letter)}`}
-          >
-            {letter}
-          </a>
-        ) : (
-          <span key={letter} className="index-letter-link disabled">
-            {letter}
-          </span>
-        ))}
+        </Link>
+        {INDEX_GROUPS.map((letter) =>
+          grouped[letter].length ? (
+            <Link
+              key={letter}
+              href={`/anime-index?letter=${encodeURIComponent(letter)}`}
+              aria-current={selectedLetter === letter ? 'page' : undefined}
+              prefetch={false}
+            >
+              {letter}
+            </Link>
+          ) : (
+            <span key={letter} aria-disabled="true">
+              {letter}
+            </span>
+          )
+        )}
       </nav>
 
       {anime.length === 0 ? (
@@ -123,33 +119,51 @@ export default async function AnimeIndexPage({ searchParams }) {
           <p>Choose another letter or go back to All.</p>
         </div>
       ) : (
-        <div className="index-sections">
-          {visibleGroups.map(letter => (
-            <section key={letter} id={sectionId(letter)} className="index-section">
-              <h2 className="index-section-title">
+        <>
+          {visibleGroups.map((letter) => (
+            <section key={letter} id={sectionId(letter)} className={styles.section}>
+              <h2>
                 <span>{letter}</span>
                 <small>{grouped[letter].length}</small>
               </h2>
-              <div className="index-list">
-                {grouped[letter].map(item => {
+              <div className={styles.list}>
+                {grouped[letter].map((item) => {
                   const title = titleFor(item);
                   const meta = metaFor(item);
 
                   return (
-                    <Link key={item.id} className="index-item" href={`/anime/${item.id}`}>
-                      <img className="index-item-cover" src={posterSrc(item.cover_image)} alt={title} />
-                      <div className="index-item-info">
+                    <Link key={item.id} className={styles.entry} prefetch={false} href={`/anime/${item.id}`}>
+                      <CardPoster
+                        className={styles.cover}
+                        anime={{
+                          id: item.id,
+                          library_media: item.library_media,
+                          cover_image: item.cover_image,
+                        }}
+                        width={64}
+                        height={96}
+                        alt=""
+                      />
+                      <div>
                         <h3>{title}</h3>
-                        {meta && <p>{meta}</p>}
+                        <p>
+                          {meta}
+                          {item.rating > 0 && (
+                            <span className={styles.rating}>
+                              <StarIcon />
+                              {item.rating}%
+                            </span>
+                          )}
+                        </p>
                       </div>
-                      <span className="index-item-arrow" aria-hidden="true">&gt;</span>
+                      <ChevronIcon />
                     </Link>
                   );
                 })}
               </div>
             </section>
           ))}
-        </div>
+        </>
       )}
     </div>
   );

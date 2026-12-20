@@ -24,6 +24,159 @@ export function PlayIcon(props) {
   );
 }
 
+export function PlayOutlineIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M5 3v18l15-9z" />
+    </OutlineIcon>
+  );
+}
+
+export function MicIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <rect x="9" y="2" width="6" height="13" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6" />
+    </OutlineIcon>
+  );
+}
+
+export function CaptionsIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M2 5h20v15H2zM6 12h2m4 0h6M6 16h7m3 0h2" />
+    </OutlineIcon>
+  );
+}
+
+export function SortIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M3 5h18M3 12h12M3 19h5" />
+    </OutlineIcon>
+  );
+}
+
+export function FilterIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M2 6h8m6 0h6M2 18h4m6 0h10" />
+      <circle cx="13" cy="6" r="3" />
+      <circle cx="9" cy="18" r="3" />
+    </OutlineIcon>
+  );
+}
+
+export function MoreIcon(props) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="5" r="1.9" />
+      <circle cx="12" cy="12" r="1.9" />
+      <circle cx="12" cy="19" r="1.9" />
+    </SvgIcon>
+  );
+}
+
+export function DownloadIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5" />
+    </OutlineIcon>
+  );
+}
+
+export function FileIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h5" />
+    </OutlineIcon>
+  );
+}
+
+export function ExternalLinkIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M6 18 18 6M6 6h12v12" />
+    </OutlineIcon>
+  );
+}
+
+function OutlineIcon(props) {
+  return (
+    <SvgIcon
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    />
+  );
+}
+
+export function ChevronIcon({ direction = 'right', ...props }) {
+  return (
+    <OutlineIcon {...props}>
+      <path d={direction === 'left' ? 'm15 5-7 7 7 7' : 'm9 5 7 7-7 7'} />
+    </OutlineIcon>
+  );
+}
+
+export function HistoryIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M3 4v5h5M3.5 9A9 9 0 1 1 3 14" />
+      <path d="M12 7v5l3.5 2" />
+    </OutlineIcon>
+  );
+}
+
+export function ClockIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <circle cx="12" cy="12" r="9.25" />
+      <path d="M12 6.5V12l3.75 2.25" />
+    </OutlineIcon>
+  );
+}
+
+export function DetailsIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <circle cx="12" cy="12" r="9.25" />
+      <path d="M12 11v5m0-9v.2" />
+    </OutlineIcon>
+  );
+}
+
+export function LibraryIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </OutlineIcon>
+  );
+}
+
+export function SpotlightIcon(props) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M10 2c1.35 7.5 2.5 8.65 10 10-7.5 1.35-8.65 2.5-10 10C8.65 14.5 7.5 13.35 0 12 7.5 10.65 8.65 9.5 10 2ZM19 0c.6 3.4 1.6 4.4 5 5-3.4.6-4.4 1.6-5 5-.6-3.4-1.6-4.4-5-5 3.4-.6 4.4-1.6 5-5Z" />
+    </SvgIcon>
+  );
+}
+
+export function SettingsIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="m10 2-.7 2.5-2.2 1.3-2.5-.6-2 3.6 1.9 1.9v2.6l-1.9 1.9 2 3.6 2.5-.6 2.2 1.3L10 22h4l.7-2.5 2.2-1.3 2.5.6 2-3.6-1.9-1.9v-2.6l1.9-1.9-2-3.6-2.5.6-2.2-1.3L14 2Z" />
+      <circle cx="12" cy="12" r="3.5" />
+    </OutlineIcon>
+  );
+}
+
 export function StarIcon(props) {
   return (
     <SvgIcon {...props}>
@@ -128,6 +281,22 @@ export function BookmarkIcon(props) {
   );
 }
 
+export function HeartIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M12 21S2 14.8 2 8.1C2 2.6 9.1 1.3 12 6c2.9-4.7 10-3.4 10 2.1C22 14.8 12 21 12 21Z" />
+    </OutlineIcon>
+  );
+}
+
+export function TrashIcon(props) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M3 5h18M9 5V3h6v2M6 5v16h12V5M10 9v8M14 9v8" />
+    </OutlineIcon>
+  );
+}
+
 export function FolderIcon(props) {
   return (
     <SvgIcon {...props}>
@@ -138,7 +307,14 @@ export function FolderIcon(props) {
 
 export function CalendarIcon(props) {
   return (
-    <SvgIcon fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <SvgIcon
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
       <rect x="4" y="5" width="16" height="16" rx="1" />
       <path d="M8 3v4m8-4v4M4 10h16" />
     </SvgIcon>

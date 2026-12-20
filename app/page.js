@@ -1,190 +1,163 @@
 'use client';
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import Image from 'next/image';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { artworkSrc, backdropSrc } from '../lib/artwork';
 import { mediaFormatLabel } from '../lib/media-format';
 import { shouldShowReleasingBadge } from '../lib/media-status';
 import ScrollRow from '../components/ScrollRow';
-import { AnimeCard, ContinueWatchingCard } from '../components/AnimeCard';
-import { PlayIcon, StarIcon, FlameIcon, FilmIcon } from '../components/Icons';
-import MobileDiscoveryRows from '../components/MobileDiscoveryRows';
+import Spotlight from '../components/Spotlight';
+import { useSeriesWatchlist } from '../components/useSeriesWatchlist';
+import { AnimeCard, CardPoster } from '../components/AnimeCard';
+import ContinueWatchingCard from './ContinueWatchingCard';
+import { ChevronIcon, FilmIcon, FlameIcon, LibraryIcon, StarIcon } from '../components/Icons';
 import { ErrorState, useToast } from '../components/Feedback';
 import { fetchJson } from '../lib/client-api';
+import styles from './home.module.css';
 
-function SidebarPoster({ anime }) {
-  const cover = artworkSrc(anime.cover_image);
-  if (!cover) {
-    return (
-      <span className="sidebar-poster-placeholder" aria-hidden="true">
-        <FilmIcon />
-      </span>
-    );
-  }
-
-  return <Image src={cover} alt={anime.title} width={40} height={56} sizes="40px" />;
-}
-
-// Owns the rotating featured slide so the 6.5s carousel tick only re-renders
-// the hero, not the full anime grid below it.
-function HeroCarousel({ heroAnime, history }) {
-  const [featuredIndex, setFeaturedIndex] = useState(() => (
-    heroAnime.length > 0 ? Math.floor(Math.random() * heroAnime.length) : 0
-  ));
-  const heroSwipeRef = useRef({ active: false, startX: 0, startY: 0 });
+function Shelf({ title, episodes = false, children }) {
+  const row = useRef(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
 
   useEffect(() => {
-    if (heroAnime.length === 0) {
-      setFeaturedIndex(0);
-      return;
+    const node = row.current;
+    function measure() {
+      const start = node.scrollLeft < 2;
+      const end = node.scrollLeft + node.clientWidth >= node.scrollWidth - 2;
+      setEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
     }
 
-    setFeaturedIndex(current => current % heroAnime.length);
-  }, [heroAnime.length]);
-
-  useEffect(() => {
-    if (heroAnime.length <= 1) return;
-
-    const intervalId = setInterval(() => {
-      setFeaturedIndex(current => (current + 1) % heroAnime.length);
-    }, 6500);
-
-    return () => clearInterval(intervalId);
-  }, [heroAnime.length]);
-
-  const featured = heroAnime[featuredIndex] || heroAnime[0] || null;
-  const featuredFormatLabel = featured ? mediaFormatLabel(featured.format) : '';
-  const featuredHistory = featured ? history.find(h => (featured.season_ids || [featured.id]).includes(h.anime_id)) : null;
-  const featuredWatchHref = featured
-    ? `/watch/${featuredHistory?.anime_id || featured.id}/${featuredHistory?.episode_number || featured.first_episode_number || 1}`
-    : null;
-  const canSwipeHero = heroAnime.length > 1;
-
-  function goToHero(index) {
-    if (heroAnime.length === 0) return;
-    setFeaturedIndex(((index % heroAnime.length) + heroAnime.length) % heroAnime.length);
-  }
-
-  function goToPreviousHero() {
-    setFeaturedIndex(current => (current - 1 + heroAnime.length) % heroAnime.length);
-  }
-
-  function goToNextHero() {
-    setFeaturedIndex(current => (current + 1) % heroAnime.length);
-  }
-
-  function handleHeroPointerDown(e) {
-    if (!canSwipeHero || e.target.closest('a, button')) return;
-    heroSwipeRef.current = {
-      active: true,
-      startX: e.clientX,
-      startY: e.clientY,
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    node.addEventListener('scroll', measure);
+    return () => {
+      observer.disconnect();
+      node.removeEventListener('scroll', measure);
     };
+  }, [children.length]);
+
+  function scroll(direction) {
+    const node = row.current;
+    const step = node.children[1].offsetLeft - node.children[0].offsetLeft;
+    const page = Math.max(1, Math.round(node.clientWidth / step));
+    node.scrollBy({ left: direction * step * page, behavior: 'auto' });
   }
-
-  function handleHeroPointerUp(e) {
-    const swipe = heroSwipeRef.current;
-    heroSwipeRef.current = { active: false, startX: 0, startY: 0 };
-    if (!swipe.active || !canSwipeHero) return;
-
-    const deltaX = e.clientX - swipe.startX;
-    const deltaY = e.clientY - swipe.startY;
-    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.4) return;
-
-    if (deltaX < 0) {
-      goToNextHero();
-    } else {
-      goToPreviousHero();
-    }
-  }
-
-  function handleHeroPointerCancel() {
-    heroSwipeRef.current = { active: false, startX: 0, startY: 0 };
-  }
-
-  if (!featured) return null;
-  const backdrop = backdropSrc(featured);
 
   return (
-    <div
-      className="hero"
-      onPointerDown={handleHeroPointerDown}
-      onPointerUp={handleHeroPointerUp}
-      onPointerCancel={handleHeroPointerCancel}
-      onPointerLeave={handleHeroPointerCancel}
-    >
-      {backdrop && (
-        <div key={`hero-bg-${featured.id}`} className="hero-bg">
-          <Image className="hero-bg-image" src={backdrop} alt="" fill preload sizes="100vw" />
-        </div>
-      )}
-      <div className="hero-overlay" />
-      <div key={`hero-content-${featured.id}`} className="hero-content">
-        <h1>{featured.title}</h1>
-        <div className="hero-meta">
-          {featured.rating && <span><StarIcon style={{ color: 'var(--yellow)' }} /> {featured.rating}%</span>}
-          {featuredFormatLabel && <span>{featuredFormatLabel}</span>}
-          {featured.year && <span>{featured.year}</span>}
-          {featured.episodes_total && <span>{featured.episodes_total} EP</span>}
-          {featured.genres?.slice(0, 3).map(g => <span key={g}>{g}</span>)}
-        </div>
-        <p className="hero-description">{featured.description}</p>
-        <div className="hero-actions">
-          <Link href={featuredWatchHref} className="btn btn-primary">
-            <PlayIcon /> {featuredHistory ? `Continue EP ${featuredHistory.episode_number}` : 'Watch Now'}
+    <section className={styles.shelf} aria-label={title}>
+      <div className={styles.heading}>
+        <h2>{title}</h2>
+        {!episodes && (
+          <Link href="/browse">
+            View all <ChevronIcon />
           </Link>
-          <Link href={`/anime/${featured.id}`} className="btn btn-secondary">Details</Link>
-        </div>
-      </div>
-      {canSwipeHero && heroAnime.length <= 12 && (
-        <div className="hero-carousel-dots" aria-label="Featured anime slides">
-          {heroAnime.map((item, index) => (
+        )}
+        {(!edges.start || !edges.end) && children.length > 1 && (
+          <div className={styles.pager}>
             <button
-              key={item.id}
               type="button"
-              className={`hero-carousel-dot ${index === featuredIndex ? 'active' : ''}`}
-              onClick={() => goToHero(index)}
-              aria-label={`Show ${item.title}`}
-              aria-current={index === featuredIndex ? 'true' : undefined}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+              onClick={() => scroll(-1)}
+              disabled={edges.start}
+              aria-label={`Previous ${title}`}
+            >
+              <ChevronIcon direction="left" />
+            </button>
+            <button type="button" onClick={() => scroll(1)} disabled={edges.end} aria-label={`Next ${title}`}>
+              <ChevronIcon />
+            </button>
+          </div>
+        )}
+        {episodes && (
+          <Link className={styles.viewHistory} href="/history">
+            View History <ChevronIcon />
+          </Link>
+        )}
+      </div>
+      <ScrollRow ref={row} className={episodes ? `${styles.row} ${styles.episodes}` : styles.row}>
+        {children}
+      </ScrollRow>
+    </section>
   );
 }
 
-function getHeroAnime(anime, history) {
-  const airingAnime = anime.filter(shouldShowReleasingBadge);
+function TopAnime({ ranked }) {
+  return (
+    <aside aria-label="Top Anime">
+      <div className={styles.heading}>
+        <h2>
+          <FlameIcon /> Top Anime
+        </h2>
+        <Link href="/browse?sort=rating">
+          View all <ChevronIcon />
+        </Link>
+      </div>
+      <ScrollRow className={styles.ranking}>
+        {ranked.slice(0, 10).map((item, index) => (
+          <Link key={item.id} href={`/anime/${item.id}`} className={styles.rankedTitle}>
+            <span className={styles.rank}>{String(index + 1).padStart(2, '0')}</span>
+            <CardPoster anime={item} width={50} height={75} />
+            <div>
+              <h3>{item.title}</h3>
+              <p>
+                {item.rating > 0 && (
+                  <span>
+                    <StarIcon /> {item.rating}%
+                  </span>
+                )}
+                {[mediaFormatLabel(item.format), item.year].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+          </Link>
+        ))}
+      </ScrollRow>
+    </aside>
+  );
+}
 
-  // When nothing is airing, retain the full-library fallback requested for
-  // the hero instead of filtering it down to a user's watch history.
-  if (airingAnime.length === 0) return anime;
+const FILTERS = {
+  All: () => true,
+  Series: (item) => item.format !== 'MOVIE',
+  Movies: (item) => item.format === 'MOVIE',
+  Airing: shouldShowReleasingBadge,
+};
 
-  const animeById = new Map(anime.flatMap(item => (item.season_ids || [item.id]).map(id => [String(id), item])));
-  const watchedAnime = history
-    .map(item => animeById.get(String(item.anime_id)))
-    .filter(Boolean);
-  const seenIds = new Set();
+function Library({ anime, renderCard }) {
+  const [filter, setFilter] = useState('All');
+  const titles = useMemo(() => [...anime].sort((a, b) => a.title.localeCompare(b.title)), [anime]);
 
-  return [...airingAnime, ...watchedAnime].filter(item => {
-    const id = String(item.id);
-    if (seenIds.has(id)) return false;
-    seenIds.add(id);
-    return true;
-  });
+  return (
+    <section className={styles.library} aria-label="All Anime">
+      <div className={styles.heading}>
+        <h2>
+          <LibraryIcon /> All Anime
+        </h2>
+        <Link href="/browse">
+          Browse &amp; filter <ChevronIcon />
+        </Link>
+      </div>
+      <div className={styles.filters} role="group" aria-label="Filter library">
+        {Object.entries(FILTERS).map(
+          ([name, match]) =>
+            titles.some(match) && (
+              <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}>
+                {name}
+              </button>
+            )
+        )}
+      </div>
+      <div className={`anime-grid home-anime-grid ${styles.grid}`}>
+        {titles.filter(FILTERS[filter]).map(renderCard)}
+      </div>
+    </section>
+  );
 }
 
 export default function HomePage() {
   const notify = useToast();
   const [anime, setAnime] = useState([]);
   const [history, setHistory] = useState([]);
-  const [watchlistIds, setWatchlistIds] = useState(() => new Set());
+  const { watchlistIds, updateWatchlist } = useSeriesWatchlist();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [removingEpisodeIds, setRemovingEpisodeIds] = useState({});
-  const removingEpisodeIdsRef = useRef(new Set());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -192,18 +165,18 @@ export default function HomePage() {
       setLoading(true);
       setError('');
       try {
-        const [animeData, historyData, watchlistData] = await Promise.all([
-          fetchJson('/api/anime?group=series&sort=created_at&order=DESC&limit=100', { signal: controller.signal }),
-          fetchJson('/api/history', { signal: controller.signal }),
-          fetchJson('/api/watchlist', { signal: controller.signal }),
+        const [animeData, historyData] = await Promise.all([
+          fetchJson('/api/anime?group=series&sort=created_at&order=DESC&limit=100', {
+            signal: controller.signal,
+          }),
+          fetchJson('/api/history', { signal: controller.signal }).catch((error) => {
+            if (error.name === 'AbortError') throw error;
+            notify('Continue Watching could not be loaded.', 'error');
+            return { history: [] };
+          }),
         ]);
         setAnime(animeData.anime || []);
         setHistory(historyData.history || []);
-        setWatchlistIds(new Set(
-          (watchlistData.watchlist || [])
-            .filter(item => !item.episode_id)
-            .map(item => String(item.anime_id))
-        ));
       } catch (loadError) {
         if (loadError.name !== 'AbortError') setError(loadError.message);
       } finally {
@@ -212,171 +185,92 @@ export default function HomePage() {
     }
     load();
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [notify, reloadKey]);
 
-  const heroAnime = useMemo(() => getHeroAnime(anime, history), [anime, history]);
-  const popular = useMemo(
-    () => [...anime].sort((a, b) => (b.rating || 0) - (a.rating || 0)),
-    [anime]
-  );
-  const topAnime = useMemo(() => popular.slice(0, 10), [popular]);
-  const recentlyAdded = useMemo(() => anime.slice(0, 3), [anime]);
+  const ranked = useMemo(() => [...anime].sort((a, b) => (b.rating || 0) - (a.rating || 0)), [anime]);
 
-  const removeContinueWatching = useCallback(async (episodeId) => {
-    if (removingEpisodeIdsRef.current.has(episodeId)) return;
-
-    removingEpisodeIdsRef.current.add(episodeId);
-    setRemovingEpisodeIds(current => ({ ...current, [episodeId]: true }));
-
-    try {
-      const res = await fetch('/api/history', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ episode_id: episodeId }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not remove this item from Continue Watching.');
-      }
-
-      setHistory(current => current.filter(item => item.episode_id !== episodeId));
-    } catch (error) {
-      notify(error.message, 'error');
-    } finally {
-      removingEpisodeIdsRef.current.delete(episodeId);
-      setRemovingEpisodeIds(current => {
-        const { [episodeId]: _removed, ...remaining } = current;
-        return remaining;
-      });
-    }
-  }, [notify]);
-
-  const updateWatchlist = useCallback(async (animeId, shouldAdd) => {
-    await fetchJson('/api/watchlist', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ anime_id: animeId, action: shouldAdd ? 'add' : 'remove' }),
-    });
-    setWatchlistIds(current => {
-      const next = new Set(current);
-      if (shouldAdd) {
-        next.add(String(animeId));
-      } else {
-        next.delete(String(animeId));
-      }
-      return next;
-    });
-    notify(shouldAdd ? 'Added to Watchlist.' : 'Removed from Watchlist.', 'success');
-  }, [notify]);
+  function dismissEpisode(episodeId) {
+    setHistory((current) => current.filter((item) => item.episode_id !== episodeId));
+  }
 
   if (loading) {
     return (
-      <div>
-        <div className="hero" style={{ background: 'var(--bg-secondary)' }}>
-          <div className="hero-content">
-            <div className="skeleton" style={{ width: '250px', height: '32px', marginBottom: '0.75rem' }} />
-            <div className="skeleton" style={{ width: '100%', height: '40px', marginBottom: '0.75rem' }} />
-            <div className="skeleton" style={{ width: '120px', height: '36px' }} />
-          </div>
+      <div className={styles.loading} role="status">
+        <span className="sr-only">Loading your library</span>
+        <div className={styles.loadingHero}>
+          <div className="skeleton" />
+          <div className="skeleton" />
+          <div className="skeleton" />
+        </div>
+        <div className={styles.row}>
+          {Array.from({ length: 7 }, (_, i) => (
+            <div key={i} className="skeleton" />
+          ))}
         </div>
       </div>
     );
   }
 
   if (error) {
-    return <ErrorState title="Could not load your library" message={error} onRetry={() => setReloadKey(key => key + 1)} />;
+    return (
+      <ErrorState
+        title="Could not load your library"
+        message={error}
+        onRetry={() => setReloadKey((key) => key + 1)}
+      />
+    );
   }
 
   if (anime.length === 0) {
     return (
-      <div className="empty-state" style={{ paddingTop: '8rem' }}>
-        <div className="icon"><FilmIcon /></div>
-        <h3>No anime yet</h3>
-        <p>Head to the <Link href="/admin" style={{ color: 'var(--accent)' }}>Admin Panel</Link> to add your first anime!</p>
-      </div>
+      <section className={styles.empty}>
+        <FilmIcon />
+        <h1>No anime yet</h1>
+        <p>Request a show or add titles from your media server.</p>
+        <div>
+          <Link href="/request" className="btn btn-primary">
+            Request anime
+          </Link>
+          <Link href="/admin" className="btn btn-secondary">
+            Admin Panel
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  function renderCard(item) {
+    return (
+      <AnimeCard
+        key={item.id}
+        anime={item}
+        inWatchlist={watchlistIds?.has(String(item.id))}
+        onWatchlistChange={updateWatchlist}
+      />
     );
   }
 
   return (
     <>
-      {heroAnime.length > 0 && (
-        <HeroCarousel heroAnime={heroAnime} history={history} />
-      )}
-
-      <div className="home-layout">
-        <div className="home-main">
-          {history.length > 0 && (
-            <section className="section">
-              <div className="section-header">
-                <h2>Continue Watching</h2>
-              </div>
-              <ScrollRow>
-                {history.map(h => (
-                  <ContinueWatchingCard
-                    key={h.id}
-                    item={h}
-                    removing={Boolean(removingEpisodeIds[h.episode_id])}
-                    onRemove={removeContinueWatching}
-                  />
-                ))}
-              </ScrollRow>
-            </section>
-          )}
-
-          <MobileDiscoveryRows
-            recentlyAdded={recentlyAdded}
-            popular={topAnime}
-          />
-
-          <section className="section">
-            <div className="section-header">
-              <h2>All Anime</h2>
-              <Link href="/browse">Browse &amp; Filter →</Link>
-            </div>
-            <div className="anime-grid home-anime-grid">
-              {anime.map(a => (
-                <AnimeCard
-                  key={a.id}
-                  anime={a}
-                  inWatchlist={watchlistIds.has(String(a.id))}
-                  onWatchlistChange={updateWatchlist}
-                />
-              ))}
-            </div>
-          </section>
-
+      <Spotlight
+        ranked={ranked}
+        history={history}
+        watchlistIds={watchlistIds}
+        onWatchlistChange={updateWatchlist}
+      />
+      <div className={styles.home}>
+        {history.length > 0 && (
+          <Shelf title="Continue Watching" episodes>
+            {history.map((item) => (
+              <ContinueWatchingCard key={item.id} item={item} onDismiss={dismissEpisode} />
+            ))}
+          </Shelf>
+        )}
+        <Shelf title="Recently Added">{anime.slice(0, 12).map(renderCard)}</Shelf>
+        <div className={styles.collection}>
+          <Library anime={anime} renderCard={renderCard} />
+          <TopAnime ranked={ranked} />
         </div>
-
-        {/* AnimeKai-style sidebar */}
-        <aside className="home-sidebar">
-          <section className="sidebar-section">
-            <div className="sidebar-title"><FilmIcon style={{ color: 'var(--accent)' }} /> Recently Added</div>
-            {recentlyAdded.map(a => (
-              <Link key={a.id} href={`/anime/${a.id}`} className="sidebar-item">
-                <SidebarPoster anime={a} />
-                <div className="sidebar-info">
-                  <h4>{a.title}</h4>
-                  <p>{a.episodes_total ? `${a.episodes_total} EP` : ''}{a.year ? ` / ${a.year}` : ''}{a.rating ? ` • ${a.rating}%` : ''}</p>
-                </div>
-              </Link>
-            ))}
-          </section>
-
-          <section className="sidebar-section">
-            <div className="sidebar-title"><FlameIcon style={{ color: '#fb923c' }} /> Top Anime</div>
-            {topAnime.map((a, i) => (
-              <Link key={a.id} href={`/anime/${a.id}`} className="sidebar-item">
-                <span className={`sidebar-rank ${i < 3 ? 'top' : ''}`}>{String(i + 1).padStart(2, '0')}</span>
-                <SidebarPoster anime={a} />
-                <div className="sidebar-info">
-                  <h4>{a.title}</h4>
-                  <p>{a.episodes_total ? `${a.episodes_total} EP` : ''}{a.year ? ` / ${a.year}` : ''}{a.rating ? ` • ${a.rating}%` : ''}</p>
-                </div>
-              </Link>
-            ))}
-          </section>
-        </aside>
       </div>
     </>
   );

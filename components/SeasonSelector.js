@@ -2,6 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 
+function seasonTitle(season) {
+  return season.season_label || season.title;
+}
+
 export default function SeasonSelector({ seasons, selectedId, onChange }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
@@ -66,7 +70,7 @@ export default function SeasonSelector({ seasons, selectedId, onChange }) {
         ref={triggerRef}
         type="button"
         className="season-selector-trigger"
-        aria-label={'Select season: ' + selected.season_label}
+        aria-label={'Select season: ' + seasonTitle(selected)}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls={menuId}
@@ -82,7 +86,7 @@ export default function SeasonSelector({ seasons, selectedId, onChange }) {
         <span className={'season-selector-chevron' + (open ? ' open' : '')} aria-hidden="true">
           ▾
         </span>
-        <span>{selected.season_label}</span>
+        <span>{seasonTitle(selected)}</span>
       </button>
       {open && (
         <div id={menuId} className="season-selector-menu" role="menu" aria-label="Available seasons">
@@ -102,7 +106,7 @@ export default function SeasonSelector({ seasons, selectedId, onChange }) {
                 close();
               }}
             >
-              <span>{season.season_label}</span>
+              <span>{seasonTitle(season)}</span>
               <span className="season-selector-count">
                 {season.episode_count} {season.episode_count === 1 ? 'Episode' : 'Episodes'}
               </span>

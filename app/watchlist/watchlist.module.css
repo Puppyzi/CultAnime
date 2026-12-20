@@ -1,0 +1,366 @@
+header.toolbar {
+  align-items: flex-start;
+  margin-top: 1.7rem;
+  margin-bottom: 0.75rem;
+}
+.controls,
+.trigger,
+.panel label,
+.foot,
+.actions {
+  display: flex;
+  align-items: center;
+}
+.controls {
+  gap: 0.75rem;
+}
+.dropdown {
+  position: relative;
+}
+.trigger {
+  min-height: 2.75rem;
+  padding: 0 0.75rem 0 0.52rem;
+  gap: 0.52rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  color: #999;
+  transition:
+    color var(--transition),
+    background-color var(--transition);
+}
+.trigger svg {
+  font-size: 1.45rem;
+}
+.trigger[data-active='true'] {
+  color: var(--action-color);
+}
+.trigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: #262626;
+  color: white;
+}
+.panel {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 5;
+  width: 12.5rem;
+  max-height: min(30rem, 68dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0.75rem 0;
+  background: #262626;
+}
+.panel fieldset {
+  border: none;
+  min-width: 0;
+}
+.panel fieldset:not(:first-child) {
+  margin-top: 1.5rem;
+}
+.panel legend {
+  padding: 0 1.25rem 0.25rem;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 680;
+  letter-spacing: -0.035em;
+}
+.panel label {
+  gap: 0.5rem;
+  padding: 0 1.25rem;
+  min-height: 2.625rem;
+  font-size: 0.875rem;
+  color: #aaa;
+  cursor: pointer;
+}
+.panel label:is(:hover, :focus-within, :has(:checked)) {
+  color: white;
+}
+.panel label:hover {
+  background: #333;
+}
+.panel label:has(:disabled) {
+  background: none;
+  cursor: default;
+  opacity: 0.5;
+}
+.panel input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid #919191;
+  background: #1a2d35;
+  cursor: inherit;
+}
+.panel input[type='radio'] {
+  border-radius: 50%;
+}
+.panel input:checked {
+  border-color: var(--action-color);
+}
+.panel input:checked::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--action-color);
+  border-radius: 50%;
+}
+.panel input[type='checkbox']:checked::after {
+  background: none;
+  border: solid var(--action-color);
+  border-width: 0 2px 2px 0;
+  width: 0.36rem;
+  height: 0.68rem;
+  border-radius: 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.noMatches {
+  padding-block: 4rem;
+  text-align: center;
+  color: #bbb;
+}
+.noMatches button {
+  margin-top: 1.25rem;
+}
+
+/* Keep the grid still when swapping the title artwork for the episode preview. */
+.card {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+  z-index: -1;
+  background: #161616;
+}
+.card::before,
+.preview {
+  opacity: 0;
+  transition: var(--card-preview-out, none);
+}
+.card:is(:hover, :has(:focus-visible)) {
+  z-index: 1;
+}
+.card :focus-visible,
+.controls :focus-visible {
+  outline-color: var(--action-color);
+}
+.card:is(:hover, :has(:focus-visible))::before,
+.card:is(:hover, :has(:focus-visible)) .preview {
+  opacity: 1;
+  transition: var(--card-preview-in, none);
+}
+.body {
+  position: relative;
+}
+.play {
+  display: block;
+}
+.play::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #e7e6e1;
+}
+.banner,
+.cover,
+.wash,
+.preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wash {
+  filter: blur(1.5rem) saturate(2.6);
+  transform: scale(1.55);
+}
+.cover {
+  object-position: center 75%;
+}
+.poster,
+.logo,
+.preview {
+  position: absolute;
+  inset: 0;
+}
+.poster {
+  right: 60%;
+}
+.logo {
+  left: 40%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+  padding: 5%;
+  background: rgb(255 255 255 / 92%);
+  color: #17171b;
+}
+.logo:has(img[data-light]) {
+  background: rgb(16 10 30 / 34%);
+  color: white;
+}
+.logo img {
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  object-fit: contain;
+}
+.logo img[data-light] {
+  filter: drop-shadow(0 1px 2px #0006);
+}
+.season {
+  flex: none;
+  font-size: clamp(0.55rem, 0.85vw, 0.68rem);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.logo span {
+  color: #171717;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.preview img[hidden] {
+  display: none;
+}
+.preview span {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.25rem;
+  padding: 0.16rem 0.3rem;
+  background: #000a;
+  font-size: 0.875rem;
+  font-weight: 680;
+}
+.body h3,
+.body p,
+.logo span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.body h3 {
+  margin-top: 0.75rem;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: -0.027em;
+  overflow-wrap: anywhere;
+}
+.body h3 a {
+  position: relative;
+}
+.body h3 a:hover {
+  text-decoration: underline;
+}
+.body p {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.015em;
+  margin-top: 0.25rem;
+  color: #a0a0a0;
+}
+.foot {
+  margin-top: 1.95rem;
+}
+.foot [data-languages] {
+  color: #999;
+  font-size: 0.86rem;
+}
+.actions {
+  margin-left: auto;
+  margin-right: -0.25rem;
+}
+.actions button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 1.5rem;
+  font-size: 1.42rem;
+  color: #999;
+  transition: color var(--transition);
+}
+.actions button[aria-pressed='true'] {
+  color: var(--action-color);
+}
+.actions button:is(:hover, :focus-visible) {
+  color: white;
+}
+.actions .heartTip {
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .actions button {
+    height: 2.5rem;
+    width: 2.35rem;
+  }
+}
+@media (max-width: 600px) {
+  header.toolbar {
+    display: block;
+    margin-top: 1.2rem;
+    margin-bottom: 0.5rem;
+  }
+  .controls {
+    margin-top: 0.45rem;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .trigger {
+    font-size: 0.77rem;
+    padding-inline: 0.35rem;
+    gap: 0.35rem;
+  }
+  .dropdown:first-child .panel {
+    left: 0;
+    right: auto;
+  }
+  .body h3 {
+    margin-top: 0.5rem;
+    font-size: 0.86rem;
+  }
+  .body p,
+  .logo span,
+  .preview span {
+    font-size: 0.76rem;
+  }
+  .foot {
+    margin-top: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .foot [data-languages] {
+    font-size: 0.7rem;
+    gap: 0.22rem;
+  }
+  .actions button {
+    font-size: 1.25rem;
+  }
+}
+@media (max-width: 355px) {
+  .actions button {
+    width: 2.125rem;
+  }
+}

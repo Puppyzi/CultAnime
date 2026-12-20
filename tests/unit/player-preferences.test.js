@@ -8,6 +8,12 @@ describe('player preferences', () => {
     expect(resumeSecondsFromHistory({ progress: 'invalid' })).toBe(0);
   });
 
+  it('restarts completed episodes and resumes unfinished ones', () => {
+    expect(resumeSecondsFromHistory({ completed: 1, progress: 1379 })).toBe(0);
+    expect(resumeSecondsFromHistory({ completed: true, progress: 1380 })).toBe(0);
+    expect(resumeSecondsFromHistory({ completed: 0, progress: 700 })).toBe(700);
+  });
+
   it('uses the fallback when no numeric preference has been stored', () => {
     global.window = { localStorage: { getItem: () => null } };
     expect(readPlayerNumber('missing', 1, { min: 0.5, max: 2 })).toBe(1);

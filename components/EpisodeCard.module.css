@@ -1,0 +1,273 @@
+.card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  letter-spacing: -0.018em;
+  --inset: min(0.53vw, 10px);
+}
+
+.card .link {
+  display: block;
+  background: none;
+  transition: none;
+  border-radius: 0;
+  padding: 0;
+  flex: 1;
+}
+.still {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  background: #1a1a1a;
+  overflow: hidden;
+}
+.still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.still img[hidden] {
+  display: none;
+}
+.still svg {
+  font-size: 2rem;
+}
+.still span {
+  position: absolute;
+  bottom: 0.25rem;
+  right: 0.25rem;
+  background: #000a;
+  padding: 0.12rem 0.3rem;
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+.card small {
+  display: block;
+  color: #aaa;
+  font-size: 0.57rem;
+  text-transform: uppercase;
+  font-weight: 500;
+  margin: 0.7rem 0 0.47rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card h3,
+.card strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 700;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.3rem;
+  min-height: 1.6rem;
+}
+.summary {
+  position: absolute;
+  inset: calc(-1 * var(--inset));
+  padding: var(--inset);
+  padding-bottom: 2.5rem;
+  display: flex;
+  flex-direction: column;
+  background: #171717;
+  pointer-events: none;
+  opacity: 0;
+}
+.summary small {
+  margin-top: 0;
+  flex: none;
+}
+.summary strong {
+  flex: none;
+}
+.summary time {
+  display: flex;
+  align-items: center;
+  gap: 0.26rem;
+  color: #bbb;
+  font-size: 0.75rem;
+  margin-top: 0.2rem;
+}
+.summary p {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  letter-spacing: -0.012em;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.summary > span {
+  position: absolute;
+  bottom: 0.65rem;
+  left: var(--inset);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--action-color);
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+.summary svg {
+  font-size: 1rem;
+}
+.card[data-detail='true'] .summary,
+.link:focus-visible .summary {
+  opacity: 1;
+  pointer-events: auto;
+}
+.card[data-detail='true'] .foot > [data-languages] {
+  visibility: hidden;
+}
+@media (hover: hover) and (pointer: fine) {
+  .summary {
+    transition: var(--card-preview-out, none);
+  }
+  .link:hover .summary,
+  .card[data-list]:hover .summary {
+    pointer-events: auto;
+    opacity: 1;
+    transition: var(--card-preview-in, none);
+  }
+}
+
+.card[data-list] {
+  --inset: min(0.65vw, 12px);
+  scroll-snap-align: start;
+  color: white;
+}
+.card[data-list] .still span {
+  font-size: 0.86rem;
+}
+.card[data-list] :is(h3, strong) {
+  font-size: 0.96rem;
+}
+.card[data-list] .summary :is(time, p) {
+  font-size: 0.86rem;
+}
+.card[data-list] .summary > span {
+  font-size: 0.82rem;
+  bottom: 0.95rem;
+}
+.card[data-list] .foot {
+  min-height: 2rem;
+}
+.card[data-list] .foot > button {
+  position: relative;
+  z-index: 1;
+  margin-left: auto;
+  margin-right: -0.4rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: #999;
+  font-size: 1.28rem;
+}
+.card[data-list] .foot > button:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: white;
+}
+.card[data-list] .foot > time {
+  color: #a3a3a3;
+  font-size: 0.84rem;
+}
+
+.card[data-list='history'] {
+  isolation: isolate;
+}
+.card[data-list='history']::before {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+  z-index: -1;
+  background: #161616;
+  opacity: 0;
+  transition: var(--card-preview-out, none);
+}
+.card[data-list='history']:is(:hover, :has(:focus-visible))::before {
+  opacity: 1;
+  transition: var(--card-preview-in, none);
+}
+.duration,
+.card:is(:hover, :has(:focus-visible)) .watched {
+  display: none;
+}
+.card:is(:hover, :has(:focus-visible)) .duration {
+  display: block;
+}
+
+/* The series grid has roomier cards than the history and continue-watching rows. */
+@media (min-width: 1651px) {
+  .card:not([data-list]) {
+    --inset: 0.75rem;
+    font-size: 1rem;
+  }
+  .card:not([data-list]) small {
+    font-size: 0.625rem;
+    margin-bottom: 0.625rem;
+  }
+  .card:not([data-list]) .link > small {
+    margin-top: 0.75rem;
+  }
+  .card:not([data-list]) :is(h3, strong) {
+    font-size: 1rem;
+    line-height: 1.375;
+    letter-spacing: -0.03em;
+  }
+  .card:not([data-list]) :is(.still span, .summary time, .summary p, .summary > span, [data-languages]) {
+    font-size: 0.875rem;
+  }
+  .card:not([data-list]) .summary > span {
+    bottom: 0.875rem;
+  }
+  .card:not([data-list]) :is(.foot, [data-languages]) {
+    min-height: 1.5rem;
+  }
+  .card:not([data-list]) .foot {
+    margin-top: 0.75rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .card,
+  .card[data-list] {
+    --inset: 6px;
+  }
+  .summary p {
+    overflow-y: auto;
+    display: block;
+  }
+}
+@media (max-width: 540px) {
+  .card[data-list] :is(h3, strong),
+  .card[data-list] .summary :is(time, p),
+  .card[data-list] .still span,
+  .card h3,
+  .card strong {
+    font-size: 0.8rem;
+  }
+  .summary p {
+    margin-top: 0.25rem;
+    font-size: 0.74rem;
+  }
+
+  .card[data-list] .summary > span {
+    font-size: 0.7rem;
+  }
+}

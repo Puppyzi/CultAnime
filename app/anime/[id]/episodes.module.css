@@ -1,0 +1,295 @@
+.browser {
+  padding: 1.5rem var(--page-gutter) 3rem;
+  scroll-margin-top: 0.5rem;
+}
+
+.toolbar,
+.tools,
+.trigger,
+.seasonNav,
+.seasonNav button,
+.applied {
+  display: flex;
+  align-items: center;
+}
+.toolbar {
+  margin-bottom: 0.65rem;
+  gap: 1rem;
+}
+.seasonTitle {
+  font-size: 0.98rem;
+  font-weight: 700;
+  padding-block: 0.55rem;
+}
+.tools {
+  margin-left: auto;
+  position: relative;
+}
+.dropdown {
+  position: relative;
+}
+.trigger,
+.seasonNav button {
+  padding: 0.6rem;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  gap: 0.38rem;
+  color: #aaa;
+  font-weight: 650;
+  min-height: 2.3rem;
+}
+.trigger svg,
+.seasonNav svg {
+  font-size: 1.15rem;
+}
+.trigger:enabled:hover,
+.seasonNav button:enabled:hover {
+  color: white;
+}
+.trigger[aria-expanded='true'] {
+  background: #262626;
+  color: white;
+}
+.trigger[data-active='true'],
+.applied button {
+  color: var(--action-color);
+}
+.browser button:disabled {
+  cursor: default;
+  color: #707070;
+}
+.panel {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: max-content;
+  min-width: 10rem;
+  padding: 0.65rem 0;
+  background: #262626;
+  box-shadow: 0 6px 22px #0009;
+  z-index: 10;
+}
+.panel > :is(button, a) {
+  display: block;
+  width: 100%;
+  font-size: 0.8rem;
+  color: #ccc;
+  padding: 0.54rem 1rem;
+  text-align: left;
+}
+.panel > :is(button, a):hover {
+  background: #393939;
+  color: white;
+}
+.panel button[aria-pressed='true'] {
+  color: white;
+  font-weight: 650;
+}
+.panel[data-align='filter'] {
+  right: -2rem;
+  padding: 0;
+}
+.filter {
+  width: min(21rem, 90vw);
+  padding-bottom: 0.7rem;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid #444;
+  padding-top: 1rem;
+  margin-bottom: 1rem;
+}
+.columns fieldset {
+  border: none;
+  min-width: 0;
+}
+.columns fieldset + fieldset {
+  border-left: 1px solid #444;
+}
+.columns legend {
+  font-size: 0.93rem;
+  font-weight: 680;
+  padding: 0 1rem 0.5rem;
+}
+.columns fieldset div {
+  height: min(14rem, 33dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.columns label,
+.columns p {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.62rem 0.85rem;
+  align-items: center;
+  font-weight: 550;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.columns label:hover {
+  background: #383838;
+}
+.columns input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--action-color);
+  flex: none;
+}
+.filter button {
+  width: calc(100% - 2rem);
+  margin: 0 1rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+  padding: 0.6rem;
+}
+.filter button[type='submit'] {
+  border: 2px solid currentColor;
+  border-radius: 2rem;
+}
+.filter button + button {
+  margin-top: 0.25rem;
+}
+.filter button:enabled:hover {
+  color: var(--action-color);
+}
+.applied {
+  gap: 1rem;
+  font-size: 0.82rem;
+  color: #ccc;
+  margin: 0 0 1.2rem;
+}
+.empty {
+  padding: 3rem 0;
+  text-align: center;
+  color: #aaa;
+}
+
+.grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(1.4rem, 1.6vw, 1.875rem) clamp(0.9rem, 1.6vw, 1.875rem);
+}
+.grid .dropdown {
+  margin-left: auto;
+  margin-right: -0.4rem;
+  z-index: 1;
+}
+.grid .dropdown:has([aria-expanded='true']) {
+  z-index: 4;
+}
+.grid .trigger {
+  padding: 0 0.25rem;
+  min-height: 1.6rem;
+}
+.panel[data-align='episode'] {
+  bottom: 100%;
+  top: auto;
+}
+.seasonNav {
+  margin-top: 2rem;
+  border-top: 1px solid #292929;
+  padding: 0.5rem 0;
+  justify-content: space-between;
+}
+.seasonNav button {
+  padding-inline: 0;
+}
+.seasonNav svg {
+  font-size: 0.88rem;
+}
+
+@media (min-width: 1651px) {
+  .toolbar {
+    margin-bottom: 0.75rem;
+  }
+  .seasonTitle,
+  .toolbar :global(.season-selector-trigger) {
+    font-size: 1.125rem;
+    letter-spacing: -0.025em;
+  }
+  .tools .trigger {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+    letter-spacing: -0.025em;
+  }
+  .trigger svg {
+    font-size: 1.5rem;
+  }
+  .grid .dropdown {
+    margin-right: 0;
+  }
+  .grid .trigger {
+    padding: 0;
+    min-height: 1.5rem;
+  }
+}
+@media (max-width: 1390px) {
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1140px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 920px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+  .seasonTitle,
+  .toolbar :global(.season-selector) {
+    width: 100%;
+  }
+  .tools .dropdown {
+    position: static;
+  }
+  .panel[data-align='filter'] {
+    right: 0;
+  }
+  .trigger {
+    padding: 0.5rem;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid .trigger {
+    min-height: 2rem;
+  }
+}
+@media (max-width: 540px) {
+  .tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .panel {
+    right: auto;
+    left: 0;
+  }
+  .panel[data-align='filter'],
+  .tools .dropdown:last-child .panel {
+    left: auto;
+    right: 0;
+  }
+  .grid .panel {
+    left: auto;
+    right: 0;
+  }
+  .grid article:nth-child(odd) .panel {
+    right: auto;
+    left: calc(1.65rem - (100vw - 2 * var(--page-gutter) - 0.9rem) / 2);
+  }
+  .seasonNav button {
+    font-size: 0.68rem;
+  }
+}

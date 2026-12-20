@@ -2,6 +2,20 @@
 
 CultAnime is a self-hosted anime streaming UI backed by Jellyfin metadata, local library sync, and Seerr requests.
 
+Library sync imports Jellyfin series and season image tags, content ratings, and episode audio and subtitle languages.
+
+Language badges summarize the tracks found across a title. Hover, focus, or tap them for the full list. Episode filters require both selected languages on the same episode. Untagged tracks, commentary, and signs-only subtitles are omitted. Filtering does not change playback preferences.
+
+## Artwork
+
+The watchlist chooses artwork when the page loads. A saved series follows the newest playable season in the library, even if an older season was imported later. The episode link follows viewing progress independently. Saved episodes and movies keep their own artwork.
+
+- A watchlist card can use a Jellyfin landscape thumbnail. Otherwise CultAnime pairs a poster with the season or series logo and labels later seasons when the logo is generic.
+- For posters, CultAnime asks Seerr for the exact Jellyfin-supplied TMDB ID and matches the [season number and poster path](https://github.com/seerr-team/seerr/blob/develop/server/models/Tv.ts). If a sequel poster is unavailable, CultAnime tries the Jellyfin season image and the AniList season cover before generic series art. [TMDB can return another language](https://developer.themoviedb.org/docs/image-languages) when English artwork is unavailable.
+- Spotlight requests a Jellyfin season or series backdrop sized for the display, up to 3840 pixels wide. The fallbacks are the original TMDB backdrop through Seerr, the AniList banner, then portrait artwork. The carousel requests 320-pixel previews from Jellyfin.
+
+When a new season arrives or an image tag changes, the next library sync updates the image URLs. Browsers can cache tagged Jellyfin images for a day, TMDB redirects for an hour, and temporary poster fallbacks for five minutes. AniList metadata refreshes are eligible every 15 minutes for active or unrated entries and daily for other matched entries. Providers can take longer to publish or refresh artwork. There is no universal publication date for comparing images across providers.
+
 ## Getting Started
 
 Install the branch's dependencies, then run the development server:

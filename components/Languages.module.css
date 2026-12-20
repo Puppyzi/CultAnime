@@ -1,0 +1,63 @@
+.badges,
+.badges span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+}
+
+.badges {
+  color: #aaa;
+  gap: 0.45rem;
+  font-size: 0.74rem;
+  font-weight: 500;
+  min-height: 1.55rem;
+  cursor: help;
+}
+
+.badges svg {
+  font-size: 1.14em;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 150;
+  transform: translateX(-50%);
+  background: #414141;
+  color: white;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  padding: 0.65rem;
+  pointer-events: none;
+  box-shadow: 0 4px 15px #0006;
+}
+
+.tooltip::before {
+  content: '';
+  position: absolute;
+  left: calc(50% + var(--tip-x) - 5px);
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.tooltip[data-large='true'] {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  padding: 0.75rem;
+  letter-spacing: -0.015em;
+}
+.tooltip[data-large='true']::before {
+  transform: rotate(45deg) scale(1.2);
+}
+
+.tooltip[data-above='true']::before {
+  top: auto;
+  bottom: -5px;
+}
+@media (pointer: coarse) {
+  .badges {
+    min-height: 2rem;
+  }
+}

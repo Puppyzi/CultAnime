@@ -9,8 +9,9 @@ const DRAG_THRESHOLD_PX = 6;
  * this only adds click-and-drag for mouse users, where a hidden scrollbar
  * otherwise makes the overflow unreachable.
  */
-export default function ScrollRow({ className = 'anime-row', children }) {
-  const rowRef = useRef(null);
+export default function ScrollRow({ className, children, ref }) {
+  const internalRef = useRef(null);
+  const rowRef = ref || internalRef;
   const dragRef = useRef({ pointerId: null, startX: 0, startScrollLeft: 0, dragged: false });
 
   function handlePointerDown(e) {
@@ -85,6 +86,7 @@ export default function ScrollRow({ className = 'anime-row', children }) {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
+      onPointerLeave={handlePointerEnd}
       onClickCapture={handleClickCapture}
       onDragStart={e => e.preventDefault()}
     >

@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ChevronIcon, SearchIcon } from '../../components/Icons';
 import { posterSrc } from '../../lib/artwork';
 
 const STATUS_LABELS = {
@@ -316,25 +318,33 @@ export default function RequestClient({ initialQuery = '' }) {
 
   return (
     <div className="request-page request-page-shell">
-      <div className="request-header">
-        <div>
-          <p className="request-kicker">Requests</p>
-          <h1>Request Anime</h1>
-        </div>
-      </div>
+      <header className="browse-header">
+        <h1>Request Anime</h1>
+      </header>
 
       <form className="request-search-form" onSubmit={search}>
-        <input
-          className="request-search-input"
-          type="text"
-          placeholder="Search anime title..."
-          value={query}
-          onChange={event => setQuery(event.target.value)}
-        />
+        <label className="browse-search-wrap">
+          <SearchIcon />
+          <span className="sr-only">Search for anime to request</span>
+          <input
+            className="browse-search"
+            type="search"
+            placeholder="Search by title…"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+          />
+        </label>
         <button className="btn btn-primary" type="submit" disabled={loading || trimmedQuery.length < 2}>
           {loading ? 'Searching...' : 'Search'}
         </button>
       </form>
+
+      {!searched && configured && (
+        <div className="request-help">
+          <p>Search for a movie or choose which seasons of a series to request.</p>
+          <Link href="/airing">Browse airing anime <ChevronIcon /></Link>
+        </div>
+      )}
 
       {error && <div className="request-alert error">{error}</div>}
       {message && <div className="request-alert success">{message}</div>}
@@ -353,7 +363,7 @@ export default function RequestClient({ initialQuery = '' }) {
         </div>
       ) : searched && !loading && results.length === 0 && !error ? (
         <div className="empty-state">
-          <div className="icon">A-Z</div>
+          <SearchIcon className="icon" />
           <h3>No matches found</h3>
           <p>Try another anime title.</p>
         </div>

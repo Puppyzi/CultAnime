@@ -22,6 +22,30 @@ const season = (number, extra = {}) => ({
 });
 
 describe('series catalog', () => {
+  it('separates a season digit from a series name only when Jellyfin confirms it', () => {
+    const row = season(2, {
+      title: 'Example2',
+      library_media: JSON.stringify({ season: { number: 2, seriesName: 'Example' } }),
+    });
+    expect(groupAnimeSeries([row])[0].title).toBe('Example');
+    expect(groupAnimeSeries([{ ...row, title: 'Formula2' }])[0].title).toBe('Formula2');
+    expect(groupAnimeSeries([row])[0].seasons[0].title).toBe('Example2');
+  });
+
+  it('introduces the first playable season and falls back to the most recent wide art', () => {
+    const [series] = groupAnimeSeries([
+      season(1, { banner_image: 'first.jpg' }),
+      season(2, { banner_image: 'second.jpg' }),
+      season(3, { banner_image: '  ' }),
+    ]);
+    expect(series).toMatchObject({
+      description: 'Description 1',
+      banner_image: 'second.jpg',
+      cover_image: 'cover-3',
+    });
+    expect(series.seasons[2].description).toBe('Description 3');
+  });
+
   it('accepts manual records with no alternate title or season metadata', () => {
     const [series] = groupAnimeSeries([
       season(1, { jellyfin_id: null, title_romaji: null, season_number: null }),
@@ -132,11 +156,25 @@ describe('series catalog', () => {
     const db = new Database(':memory:');
     try {
       db.exec(
-        "CREATE TABLE anime (id INTEGER, title TEXT); CREATE TABLE episodes (id INTEGER, anime_id INTEGER, episode_number INTEGER, season_number INTEGER); INSERT INTO anime VALUES (1, 'Example'), (2, 'Empty'); INSERT INTO episodes VALUES (1, 1, 4, 3), (2, 1, 5, 3);"
+        "CREATE TABLE anime (id INTEGER, title TEXT); CREATE TABLE episodes (id INTEGER, anime_id INTEGER, episode_number INTEGER, season_number INTEGER, languages TEXT); INSERT INTO anime VALUES (1, 'Example'), (2, 'Empty'); INSERT INTO episodes VALUES (1, 1, 4, 3, NULL), (2, 1, 5, 3, NULL);"
       );
       expect(readAnimeSeriesRows(db)).toEqual([
-        { id: 1, title: 'Example', episode_count: 2, first_episode_number: 4, season_number: 3 },
-        { id: 2, title: 'Empty', episode_count: 0, first_episode_number: null, season_number: null },
+        {
+          id: 1,
+          title: 'Example',
+          episode_count: 2,
+          first_episode_number: 4,
+          season_number: 3,
+          languages: { audio: [], subtitles: [] },
+        },
+        {
+          id: 2,
+          title: 'Empty',
+          episode_count: 0,
+          first_episode_number: null,
+          season_number: null,
+          languages: { audio: [], subtitles: [] },
+        },
       ]);
     } finally {
       db.close();

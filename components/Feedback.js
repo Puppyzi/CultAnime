@@ -1,13 +1,14 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
 const ToastContext = createContext(() => {});
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const nextId = useRef(0);
   const notify = useCallback((message, tone = 'info') => {
-    const id = crypto.randomUUID();
+    const id = ++nextId.current;
     setToasts(current => [...current, { id, message, tone }]);
     window.setTimeout(() => setToasts(current => current.filter(item => item.id !== id)), 4200);
   }, []);

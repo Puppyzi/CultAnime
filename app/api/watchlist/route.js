@@ -2,16 +2,29 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 import { getDb } from '../../../lib/db';
 import { createSessionCookie, getSessionId } from '../../../lib/session';
+import { catalogLanguages } from '../../../lib/languages';
+import { withListEpisodeDetails } from '../../../lib/list-episodes';
+import { readWatchlistCards } from '../../../lib/watchlist';
 
-export async function GET() {
+function watchlistResponse(watchlist) {
+  return NextResponse.json({ watchlist }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+export async function GET(request) {
   try {
     const sessionId = await getSessionId();
     const db = getDb();
+    if (request && new URL(request.url).searchParams.get('scope') === 'playback') {
+      return watchlistResponse(readWatchlistCards(db, sessionId));
+    }
+
     const watchlist = db.prepare(`
       SELECT
-        w.*,
+        w.id, w.anime_id, w.episode_id, w.added_at, w.favorite,
         a.title,
         a.cover_image,
+        a.library_media,
+        a.description,
         a.genres,
         a.rating,
         a.episodes_total,
@@ -20,21 +33,52 @@ export async function GET() {
         a.status,
         e.episode_number,
         e.title AS episode_title,
+        e.season_number,
+        e.air_date,
+        e.duration,
+        e.runtime_ticks,
+        e.overview, e.provider_ids, e.manual_metadata, e.created_at,
+        wh.completed,
+        (SELECT MIN(ep.episode_number) FROM episodes ep WHERE ep.anime_id = a.id) AS first_episode_number,
+        (SELECT json_group_array(DISTINCT ep.languages) FROM episodes ep WHERE ep.anime_id = a.id) AS track_sets,
         (SELECT COUNT(*) FROM episodes ep WHERE ep.anime_id = a.id) AS episode_count
       FROM watchlist w
       JOIN anime a ON w.anime_id = a.id
       LEFT JOIN episodes e ON w.episode_id = e.id
+      LEFT JOIN watch_history wh ON wh.episode_id = w.episode_id AND wh.session_id = w.session_id
       WHERE w.session_id = ?
-      ORDER BY w.added_at DESC
+      ORDER BY w.added_at DESC, w.id DESC
     `).all(sessionId);
 
-    const enriched = watchlist.map(w => ({
+    const enriched = watchlist.map(({ track_sets, ...w }) => ({
       ...w,
+      favorite: Boolean(w.favorite),
+      languages: catalogLanguages(track_sets),
       genres: JSON.parse(w.genres || '[]'),
       kind: w.episode_id ? 'episode' : 'series',
     }));
 
-    return NextResponse.json({ watchlist: enriched });
+    return watchlistResponse(withListEpisodeDetails(db, enriched));
+  } catch (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function PATCH(request) {
+  const body = await request.json().catch(() => null);
+  if (!Number.isSafeInteger(body?.id) || body.id < 1 || typeof body.favorite !== 'boolean') {
+    return NextResponse.json({ error: 'A watchlist ID and favorite status are required.' }, { status: 400 });
+  }
+
+  try {
+    const sessionId = await getSessionId();
+    const result = getDb()
+      .prepare('UPDATE watchlist SET favorite = ? WHERE id = ? AND session_id = ?')
+      .run(Number(body.favorite), body.id, sessionId);
+    if (!result.changes) {
+      return NextResponse.json({ error: 'Watchlist entry not found.' }, { status: 404 });
+    }
+    return NextResponse.json({ favorite: body.favorite });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

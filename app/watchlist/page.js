@@ -1,180 +1,156 @@
 'use client';
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { mediaFormatLabel } from '../../lib/media-format';
-import { mediaStatusBadgeLabel } from '../../lib/media-status';
-import { StarIcon, CloseIcon, BookmarkIcon } from '../../components/Icons';
-import { CardPoster, ContinueWatchingCard } from '../../components/AnimeCard';
-import { ErrorState, useToast } from '../../components/Feedback';
-import { fetchJson } from '../../lib/client-api';
 
-function isMovieItem(item) {
-  return String(item.format || '').toUpperCase() === 'MOVIE';
+import { useState } from 'react';
+import Dropdown from '../../components/Dropdown';
+import { FilterIcon, SortIcon } from '../../components/Icons';
+import { MyLists, useList } from '../../components/MyLists';
+import lists from '../../components/MyLists.module.css';
+import { dubLanguages } from '../../lib/languages';
+import WatchlistCard from './WatchlistCard';
+import styles from './watchlist.module.css';
+
+const sorts = ['Recent Activity', 'Updated', 'Watched', 'Added', 'Alphabetical'];
+const emptyFilter = { favorites: false, language: 'All', media: 'All' };
+const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
+function sortDate(item, sort) {
+  if (sort === 'Updated') return item.updated_at;
+  if (sort === 'Watched') return item.watched_at;
+  if (sort === 'Added') return item.added_at;
+  return [item.added_at, item.watched_at, item.updated_at].filter(Boolean).sort().at(-1);
 }
 
-function WatchlistTitleCard({ item, onRemove }) {
-  const formatLabel = mediaFormatLabel(item.format);
-  const statusLabel = mediaStatusBadgeLabel(item);
+function visibleItems(items, filter, sort, reverse) {
+  const matches = items.filter((item) => {
+    if (filter.favorites && !item.favorite) return false;
+    if (filter.language === 'Subtitled' && !item.languages?.subtitles?.length) return false;
+    if (filter.language === 'Dubbed' && !dubLanguages(item.languages).length) return false;
+    const media = item.format === 'MOVIE' ? 'Movies' : 'Series';
+    return filter.media === 'All' || filter.media === media;
+  });
+  return matches.sort((a, b) => {
+    const direction = reverse ? -1 : 1;
+    if (sort === 'Alphabetical') {
+      return (
+        direction * (collator.compare(a.title, b.title) || (a.episode_number || 0) - (b.episode_number || 0))
+      );
+    }
+    const left = sortDate(a, sort);
+    const right = sortDate(b, sort);
+    // Entries without any viewing history stay at the end in both directions.
+    if (!left || !right) return Number(Boolean(right)) - Number(Boolean(left));
+    return direction * (right.localeCompare(left) || b.id - a.id);
+  });
+}
 
+function Choices({ name, options, selected, onChange, hideLegend = false, disabled = false }) {
   return (
-    <div className="anime-card">
-      <div className="anime-card-surface">
-        <Link href={`/anime/${item.anime_id}`} className="anime-card-link">
-          <div className="anime-card-image-wrap">
-            <CardPoster cover={item.cover_image} alt={item.title} />
-            {(formatLabel || item.episode_count > 0 || statusLabel) && (
-              <div className="anime-card-badge">
-                {formatLabel && <span className="badge-format">{formatLabel}</span>}
-                {item.episode_count > 0 && !isMovieItem(item) && (
-                  <span className="badge-eps">{item.episode_count} EP</span>
-                )}
-                {statusLabel && <span className="badge-status">{statusLabel}</span>}
-              </div>
-            )}
-          </div>
-          <div className="anime-card-info">
-            <div className="anime-card-title">{item.title}</div>
-            <div className="anime-card-meta">
-              {item.rating && <span className="anime-card-rating"><StarIcon /> {item.rating}%</span>}
-              {item.year && <span>{item.year}</span>}
-            </div>
-          </div>
-        </Link>
-        <button
-          className="card-remove-button"
-          type="button"
-          onClick={() => onRemove(item)}
-          aria-label={`Remove ${item.title} from Watchlist`}
-        >
-          <CloseIcon />
-        </button>
-      </div>
-    </div>
+    <fieldset aria-label={name}>
+      {!hideLegend && <legend>{name}</legend>}
+      {options.map((option) => (
+        <label key={option}>
+          <input
+            type="radio"
+            name={name}
+            value={option}
+            checked={selected === option}
+            disabled={disabled && selected !== option}
+            onChange={() => onChange(option)}
+          />
+          {option}
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
 export default function WatchlistPage() {
-  const notify = useToast();
-  const [watchlist, setWatchlist] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
+  const list = useList('watchlist');
+  const [filter, setFilter] = useState(emptyFilter);
+  const [sort, setSort] = useState(sorts[0]);
+  const [reverse, setReverse] = useState(false);
+  const orders = sort === 'Alphabetical' ? ['A–Z', 'Z–A'] : ['Newest', 'Oldest'];
+  const active = filter.favorites || filter.language !== 'All' || filter.media !== 'All';
+  const items = visibleItems(list.items, filter, sort, reverse);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        const data = await fetchJson('/api/watchlist', { signal: controller.signal });
-        setWatchlist(data.watchlist || []);
-      } catch (loadError) {
-        if (loadError.name !== 'AbortError') setError(loadError.message);
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-    load();
-    return () => controller.abort();
-  }, [reloadKey]);
-
-  async function remove(item) {
-    try {
-      await fetchJson('/api/watchlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ anime_id: item.anime_id, episode_id: item.episode_id || undefined, action: 'remove' }),
-      });
-      setWatchlist(previous => previous.filter(entry => entry.id !== item.id));
-      notify('Removed from Watchlist.', 'success');
-    } catch (removeError) {
-      notify(removeError.message, 'error');
-    }
+  function setFavorite(id, favorite) {
+    list.setItems((current) => current.map((item) => (item.id === id ? { ...item, favorite } : item)));
   }
 
-  const titleItems = watchlist.filter(item => !item.episode_id);
-  const seriesItems = titleItems.filter(item => !isMovieItem(item));
-  const movieItems = titleItems.filter(isMovieItem);
-  const episodeItems = watchlist.filter(item => item.episode_id);
-
   return (
-    <div className="watchlist-page">
-      <h1>My Watchlist</h1>
-      <p className="subtitle">Series, movies, and episodes you saved</p>
-
-      {error ? (
-        <ErrorState title="Could not load your Watchlist" message={error} onRetry={() => setReloadKey(key => key + 1)} />
-      ) : loading ? (
-        <div className="anime-grid">
-          {Array(6).fill(0).map((_, i) => (
-            <div key={i} className="anime-card">
-              <div className="anime-card-surface">
-                <div className="anime-card-image-wrap skeleton" />
-                <div className="anime-card-info">
-                  <div className="skeleton anime-card-skeleton-title" />
-                  <div className="skeleton anime-card-skeleton-meta" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : watchlist.length === 0 ? (
-        <div className="empty-state">
-          <div className="icon"><BookmarkIcon /></div>
-          <h3>Your watchlist is empty</h3>
-          <p>Browse anime and add them to your watchlist</p>
-          <Link href="/browse" className="btn btn-primary" style={{ marginTop: '1rem' }}>Browse Anime</Link>
-        </div>
-      ) : (
-        <>
-          {seriesItems.length > 0 && (
-            <section className="watchlist-section">
-              <h2>Series</h2>
-              <div className="anime-grid">
-                {seriesItems.map(item => (
-                  <WatchlistTitleCard key={item.id} item={item} onRemove={remove} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {episodeItems.length > 0 && (
-            <section className="watchlist-section">
-              <h2>Episodes</h2>
-              <div className="anime-grid">
-                {episodeItems.map(w => (
-                  <ContinueWatchingCard
-                    key={w.id}
-                    item={{
-                      id: w.id,
-                      anime_id: w.anime_id,
-                      episode_id: w.episode_id,
-                      episode_number: w.episode_number,
-                      cover_image: w.cover_image,
-                      title: w.title,
-                      format: w.format,
-                      duration: 0,
-                      progress: 0,
-                    }}
-                    onRemove={() => remove(w)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {movieItems.length > 0 && (
-            <section className="watchlist-section">
-              <h2>Movies</h2>
-              <div className="anime-grid">
-                {movieItems.map(item => (
-                  <WatchlistTitleCard key={item.id} item={item} onRemove={remove} />
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
-    </div>
+    <MyLists list={list}>
+      <section aria-label="Watchlist">
+        <header className={`${lists.heading} ${styles.toolbar}`}>
+          <h2>{sort}</h2>
+          <div className={styles.controls}>
+            <Dropdown
+              styles={styles}
+              label={`Sort by ${sort}`}
+              trigger={
+                <>
+                  <SortIcon />
+                  {sort}
+                </>
+              }
+            >
+              <Choices name="Sort by" hideLegend options={sorts} selected={sort} onChange={setSort} />
+              <Choices
+                name="Sort Order"
+                options={orders}
+                disabled={list.items.length < 2}
+                selected={orders[Number(reverse)]}
+                onChange={(order) => setReverse(order === orders[1])}
+              />
+            </Dropdown>
+            <Dropdown
+              styles={styles}
+              label="Filter"
+              active={active}
+              trigger={
+                <>
+                  <FilterIcon />
+                  Filter
+                </>
+              }
+            >
+              <label>
+                <input
+                  type="checkbox"
+                  checked={filter.favorites}
+                  onChange={(event) => setFilter({ ...filter, favorites: event.target.checked })}
+                />
+                Favorites Only
+              </label>
+              <Choices
+                name="Language"
+                options={['All', 'Subtitled', 'Dubbed']}
+                selected={filter.language}
+                onChange={(language) => setFilter({ ...filter, language })}
+              />
+              <Choices
+                name="Media"
+                options={['All', 'Series', 'Movies']}
+                selected={filter.media}
+                onChange={(media) => setFilter({ ...filter, media })}
+              />
+            </Dropdown>
+          </div>
+        </header>
+        {items.length ? (
+          <div className={lists.grid}>
+            {items.map((item) => (
+              <WatchlistCard key={item.id} item={item} onFavorite={setFavorite} onRemove={list.removeItem} />
+            ))}
+          </div>
+        ) : (
+          <div className={styles.noMatches} role="status">
+            <p>No saved titles match these filters.</p>
+            <button type="button" className={lists.secondary} onClick={() => setFilter(emptyFilter)}>
+              Clear filters
+            </button>
+          </div>
+        )}
+      </section>
+    </MyLists>
   );
 }

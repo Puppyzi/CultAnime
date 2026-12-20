@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { preparePlayer } from '../helpers/player-fixture.mjs';
 
 const season = (number, title = number === 1 ? 'Example' : 'Example Season ' + number) => ({
   id: 9000 + number,
@@ -48,6 +49,75 @@ async function fixture(page, seasons = [season(1), season(3)]) {
   return { requests, watchlist };
 }
 
+test('series download verifies the active season and offers retry without starting a download', async ({
+  page,
+}) => {
+  await fixture(page);
+  let attempts = 0;
+  await page.route('**/api/download-series/9001?metadata=1', (route) => {
+    attempts += 1;
+    return route.fulfill({
+      json: {
+        animeId: attempts === 1 ? 9003 : 9001,
+        filename: 'Example.zip',
+        episodeCount: 2,
+        totalSizeBytes: attempts === 2 ? 0 : 15 * 1024 ** 3,
+      },
+    });
+  });
+  await page.goto('/anime/9001');
+  const trigger = page.getByRole('button', { name: 'Download All', exact: true });
+  const panel = page.getByRole('dialog', { name: 'Confirm series download' });
+  await trigger.click();
+  await expect(panel.getByRole('alert')).toContainText('did not match');
+  await expect(panel.getByRole('link')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Retry' }).click();
+  await expect(panel.getByRole('alert')).toContainText('file size');
+  await expect(panel.getByRole('link')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Retry' }).click();
+  await expect(panel).toContainText('2 episodes · 15 GB total');
+  await expect(panel.getByRole('link', { name: 'Download ZIP' })).toHaveAttribute(
+    'href',
+    '/api/download-series/9001'
+  );
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('episode download fits a phone and wraps a long file name', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await preparePlayer(page);
+  const filename = 'ExtraLongMovieTitle'.repeat(6) + '.mkv';
+  await page.route('**/api/download/9101?metadata=1', (route) =>
+    route.fulfill({ json: { episodeId: 9101, filename, sizeBytes: 1024 ** 3 } })
+  );
+  await page.goto('/watch/9001/1');
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Confirm episode download' });
+  await expect(panel).toContainText(filename);
+  await expect(panel.getByRole('link', { name: 'Download now' })).toHaveAttribute(
+    'href',
+    '/api/download/9101'
+  );
+  await expect
+    .poll(() =>
+      panel.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return (
+          rect.left >= 0 &&
+          rect.right <= innerWidth &&
+          rect.top >= 0 &&
+          rect.bottom <= innerHeight &&
+          el.scrollWidth <= el.clientWidth
+        );
+      })
+    )
+    .toBe(true);
+  await panel.getByRole('button', { name: 'Close download' }).click();
+  await expect(panel).toBeHidden();
+});
+
 test('switches all season content instantly, preserving selection on refresh and back', async ({ page }) => {
   const { requests, watchlist } = await fixture(page);
   await page.goto('/anime/9001');
@@ -62,7 +132,8 @@ test('switches all season content instantly, preserving selection on refresh and
   await expect(page.locator('.anime-detail-description')).toHaveText('Description for season 3');
   await expect(page.locator('.anime-detail-cover')).toHaveAttribute('src', '/season-3.png');
   await expect(page.locator('.anime-detail-banner-bg')).toHaveAttribute('style', /banner-3/);
-  await expect(page.getByRole('heading', { name: 'Episodes (1)' })).toBeVisible();
+  await expect(page.getByText(/^Episodes \(\d+\)$/)).toHaveCount(0);
+  await expect(page.getByText('1 Episode', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Start Watching' })).toHaveAttribute('href', '/watch/9003/4');
   await expect(page.locator('.episode-item')).toHaveAttribute('href', '/watch/9003/4');
   expect(requests).toHaveLength(before);
@@ -87,13 +158,17 @@ test('supports named seasons and keyboard selection on mobile without overflow',
     season(1, 'Bakemonogatari'),
     season(2, 'Nisemonogatari'),
     season(3, 'Monogatari Series Second Season'),
-  ].map((item) => ({ ...item, season_label: item.title }));
+  ].map((item, index) => ({ ...item, season_label: item.title, season_number: index + 1 }));
   await fixture(page, seasons);
   await page.goto('/anime/9001');
   const trigger = page.getByRole('button', { name: 'Select season: Bakemonogatari', exact: true });
+  await expect(page.locator('.episode-item h3').first()).toHaveText('E4 – Season 1 episode 4');
+  await expect(page.getByText(/^Episodes \(\d+\)$/)).toHaveCount(0);
   await trigger.focus();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitemradio').first()).toBeFocused();
+  await expect(page.getByRole('menuitemradio').first()).toHaveAccessibleName('Bakemonogatari 2 Episodes');
+  await expect(page.getByRole('menuitemradio').nth(1)).toHaveAccessibleName('Nisemonogatari 1 Episode');
   await page.keyboard.press('End');
   await expect(page.getByRole('menuitemradio').last()).toBeFocused();
   await page.keyboard.press('Enter');
@@ -114,12 +189,99 @@ test('supports named seasons and keyboard selection on mobile without overflow',
   await expect(selectedTrigger).toBeFocused();
 });
 
-test('shows only season 3 and supports existing season URLs', async ({ page }) => {
-  await fixture(page, [season(3)]);
-  await page.goto('/anime/9003');
-  await page.getByRole('button', { name: 'Select season: Season 3', exact: true }).click();
-  await expect(page.getByRole('menuitemradio')).toHaveCount(1);
-  await expect(page.getByRole('menuitemradio')).toHaveText('Season 31 Episode');
+test('Watch Again opens the completed episode from the start', async ({ page }) => {
+  const first = season(1);
+  first.episodes[0] = { id: 9101, episode_number: 1, title: 'Test episode 1', completed: true };
+  await fixture(page, [first]);
+  const state = await preparePlayer(page);
+  await page.route('**/api/history?episode_id=9101', (route) =>
+    route.fulfill({ json: { history: [{ progress: 29, duration: 30, completed: 1 }] } })
+  );
+  await page.goto('/anime/9001');
+  const card = page.getByRole('article').first();
+  await expect(card.getByText('Watched', { exact: true })).toBeVisible();
+  await card.locator('img').hover();
+  await card.getByText('Watch Again E1').click();
+  await expect(page).toHaveURL(/\/watch\/9001\/1$/);
+  const video = page.locator('[data-cultanime-player="videojs"] video');
+  await expect.poll(() => video.evaluate((element) => element.readyState)).toBeGreaterThanOrEqual(2);
+  expect(await video.evaluate((element) => element.currentTime)).toBeLessThan(5);
+  expect(state.errors).toEqual([]);
+});
+
+test('desktop episode grid fits six wide thumbnails with even gutters', async ({ page }) => {
+  // The 1920px desktop reference has 1905px of content beside the scrollbar.
+  await page.setViewportSize({ width: 1905, height: 900 });
+  const item = season(1);
+  item.episodes = Array.from({ length: 7 }, (_, index) => ({
+    id: 100 + index,
+    episode_number: index + 1,
+    title: 'Chapter ' + (index + 1),
+    languages: { audio: ['ja', 'en'], subtitles: ['en'] },
+  }));
+  item.episode_count = item.episodes_total = item.episodes.length;
+  await fixture(page, [item]);
+  await page.route('**/api/thumbnail/**', (route) =>
+    route.fulfill({ path: 'public/window.svg', contentType: 'image/svg+xml' })
+  );
+  await page.goto('/anime/9001');
+  const thumbnails = page.getByRole('region', { name: 'Episodes' }).locator('article img');
+  await expect(thumbnails).toHaveCount(7);
+  await page.evaluate(() => document.fonts.ready);
+  const boxes = await thumbnails.evaluateAll((images) =>
+    images.map((img) => img.getBoundingClientRect().toJSON())
+  );
+  const first = boxes[0];
+  expect(Math.round(first.left)).toBe(80);
+  expect(Math.round(first.width)).toBe(266);
+  expect(Math.round(first.height)).toBe(150);
+  for (let i = 1; i < 6; i++) {
+    expect(boxes[i].top).toBe(first.top);
+    expect(Math.round(boxes[i].left - boxes[i - 1].right)).toBe(30);
+  }
+  expect(Math.round(1905 - boxes[5].right)).toBe(80);
+  expect(boxes[6].left).toBe(first.left);
+  expect(Math.round(boxes[6].top - first.top)).toBe(275);
+});
+
+for (const number of [1, 2, 3]) {
+  test(`season ${number} alone has a plain heading and no season controls`, async ({ page }) => {
+    const item = season(number);
+    await fixture(page, [
+      { ...item, season_number: number, season_label: number === 2 ? item.title : item.season_label },
+    ]);
+    await page.goto('/anime/' + item.id);
+    const section = page.getByRole('region', { name: 'Episodes' });
+    await expect(section.getByRole('heading', { name: 'Season ' + number, exact: true })).toBeVisible();
+    await expect(
+      section.getByRole('button', { name: /Select season|Previous season|Next season/i })
+    ).toHaveCount(0);
+    await expect(section.getByRole('navigation')).toHaveCount(0);
+    await expect(section.locator('.episode-item').first()).toHaveAttribute(
+      'href',
+      '/watch/' + item.id + '/4'
+    );
+    await expect(page.locator('footer')).not.toContainText('TMDB');
+  });
+}
+
+test('only downloaded seasons 2 and 3 appear in the selector and navigation', async ({ page }) => {
+  await fixture(
+    page,
+    [2, 3].map((number) => ({ ...season(number), season_number: number }))
+  );
+  await page.goto('/anime/9002');
+  const trigger = page.getByRole('button', { name: /Select season/ });
+  await expect(trigger).toContainText('Season 2');
+  await trigger.click();
+  await expect(page.getByRole('menuitemradio')).toHaveCount(2);
+  await expect(page.getByRole('menuitemradio', { name: /Season 2/ })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('menuitemradio', { name: /Season 3/ }).click();
+  await expect(trigger).toContainText('Season 3');
+  await expect(page.locator('.episode-item')).toHaveAttribute('href', '/watch/9003/4');
+  await page.getByRole('button', { name: 'Previous season' }).click();
+  await expect(trigger).toContainText('Season 2');
+  await expect(page.getByRole('button', { name: 'Next season' })).toBeEnabled();
 });
 
 test.describe('touch season selection', () => {
@@ -177,15 +339,21 @@ test('missing artwork keeps the hero and details usable without invalid image re
   await page.goto('/');
   const hero = page.locator('.hero');
   await hero.getByRole('button', { name: 'Show Example Season 3' }).click();
-  await expect(hero.locator('img')).toHaveAttribute('src', '/globe.svg');
+  await expect(hero.locator('.hero-bg-image')).toHaveJSProperty(
+    'src',
+    new URL('/globe.svg', page.url()).href
+  );
   await hero.getByRole('button', { name: 'Show Example Season 2' }).click();
-  await expect(hero.locator('img')).toHaveAttribute('src', '/window.svg');
+  await expect(hero.locator('.hero-bg-image')).toHaveJSProperty(
+    'src',
+    new URL('/window.svg', page.url()).href
+  );
   await hero.getByRole('button', { name: 'Show Example', exact: true }).click();
   await expect(hero.getByRole('heading')).toHaveText('Example');
-  await expect(hero.locator('img')).toHaveCount(0);
+  await expect(hero.locator('.hero-bg-image')).toHaveCount(0);
   await expect(hero.getByRole('link', { name: 'Watch Now' })).toHaveAttribute('href', '/watch/9001/1');
   const poster = page.locator('.home-anime-grid img').first();
-  await expect(poster).toHaveAttribute('src', '/placeholder.svg');
+  await expect(poster).toHaveJSProperty('src', new URL('/placeholder.svg', page.url()).href);
   await expect.poll(() => poster.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 
   await hero.getByRole('link', { name: 'Details' }).click();

@@ -1,88 +1,190 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { posterSrc } from '../../lib/artwork';
+import { useSearchParams } from 'next/navigation';
+import Dropdown from '../../components/Dropdown';
 import {
-  AIRING_SORT_OPTIONS,
-  normalizeAiringSort,
-  sortAnime,
-  titleForAnime,
-} from '../../lib/airingSort';
+  CalendarIcon,
+  ExternalLinkIcon,
+  FilterIcon,
+  PlusIcon,
+  SearchIcon,
+  SortIcon,
+  StarIcon,
+} from '../../components/Icons';
+import { posterSrc } from '../../lib/artwork';
+import { AIRING_SORT_OPTIONS, normalizeAiringSort, sortAnime, titleForAnime } from '../../lib/airingSort';
+import styles from './airing.module.css';
 
-const SEASON_NAMES = {
-  WINTER: 'Winter',
-  SPRING: 'Spring',
-  SUMMER: 'Summer',
-  FALL: 'Fall',
-};
-function titleFor(anime) {
-  return titleForAnime(anime);
+const SEASON_NAMES = { WINTER: 'Winter', SPRING: 'Spring', SUMMER: 'Summer', FALL: 'Fall' };
+const GROUP_NAMES = { tv: 'TV Series', 'tv-short': 'TV Shorts', movie: 'Movies', leftover: 'Continuing' };
+const airDate = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+function AirTime({ episode, airingAt }) {
+  // The host and the viewer may be in different time zones.
+  const [local, setLocal] = useState(false);
+  useEffect(() => setLocal(true), []);
+  const date = new Date(airingAt * 1000);
+  if (!local || !airingAt || Number.isNaN(date.getTime())) return `E${episode} up next`;
+  return <time dateTime={date.toISOString()}>{`E${episode} · ${airDate.format(date)}`}</time>;
 }
 
-function requestTitleFor(anime) {
-  return anime.request_title || anime.title_romaji || titleFor(anime);
-}
-
-function metaFor(anime) {
-  return [
-    anime.format?.replace(/_/g, ' '),
-    anime.episodes_total ? `${anime.episodes_total} EP` : null,
-    anime.rating ? `${anime.rating}%` : null,
-  ].filter(Boolean).join(' / ');
-}
-
-function formatAiringDate(airingAt) {
-  if (!airingAt) return null;
-
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(Number(airingAt) * 1000));
-}
-
-function releaseStatusText(anime) {
+function Release({ anime }) {
   const next = anime.next_airing_episode;
-  if (!next?.episode) {
-    if (anime.format === 'MOVIE') return anime.status === 'NOT_YET_RELEASED' ? 'Upcoming' : 'Movie';
-    if (anime.status === 'NOT_YET_RELEASED') return 'Upcoming';
-    if (anime.status === 'FINISHED') return 'Released';
-    return 'Airing now';
-  }
-
-  const airDate = formatAiringDate(next.airingAt);
-  return airDate ? `EP ${next.episode} airs ${airDate}` : `EP ${next.episode} next`;
+  if (next?.episode) return <AirTime episode={next.episode} airingAt={next.airingAt} />;
+  if (anime.status === 'NOT_YET_RELEASED') return 'Upcoming';
+  if (anime.status === 'FINISHED') return 'Released';
+  return anime.format === 'MOVIE' ? 'Movie' : 'Airing now';
 }
 
-function sortHrefFor(sortKey) {
-  return sortKey === 'popularity' ? '/airing' : `/airing?sort=${encodeURIComponent(sortKey)}`;
+function AiringCard({ anime }) {
+  const previewId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [pending, setPending] = useState(false);
+  const title = titleForAnime(anime);
+  const requestTitle = anime.request_title || anime.title_romaji || title;
+  const info = [
+    anime.format?.replaceAll('_', ' '),
+    anime.episodes_total && `${anime.episodes_total} ${anime.episodes_total === 1 ? 'episode' : 'episodes'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <article className={styles.card}>
+      <button
+        type="button"
+        className={styles.poster}
+        aria-label={`Details for ${title}`}
+        aria-expanded={expanded}
+        aria-controls={previewId}
+        aria-describedby={expanded ? previewId : undefined}
+        onClick={() => setExpanded(!expanded)}
+        onBlur={() => setExpanded(false)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setExpanded(false);
+        }}
+      >
+        <img
+          src={posterSrc(anime.cover_image)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={(event) => {
+            if (!event.currentTarget.src.endsWith('/placeholder.svg'))
+              event.currentTarget.src = '/placeholder.svg';
+          }}
+        />
+        <span id={previewId} className={styles.preview}>
+          <strong>{title}</strong>
+          {anime.title_romaji && anime.title_romaji !== title && <span>{anime.title_romaji}</span>}
+          <span className={styles.meta}>
+            {anime.rating > 0 && (
+              <b>
+                <StarIcon /> {anime.rating}%
+              </b>
+            )}
+            {info}
+          </span>
+          {anime.studios?.[0] && <span>{anime.studios[0]}</span>}
+          {anime.genres?.length > 0 && (
+            <span className={styles.genres}>{anime.genres.slice(0, 4).join(' · ')}</span>
+          )}
+          {anime.description && <span className={styles.summary}>{anime.description}</span>}
+        </span>
+      </button>
+      <h3>{title}</h3>
+      <p className={styles.release}>
+        <CalendarIcon />
+        <Release anime={anime} />
+      </p>
+      <div className={styles.actions}>
+        {pending ? (
+          <>
+            <Link href={`/request?q=${encodeURIComponent(requestTitle)}`} prefetch={false}>
+              Confirm
+            </Link>
+            <button type="button" onClick={() => setPending(false)}>
+              Undo
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => setPending(true)}>
+            <PlusIcon /> Request
+          </button>
+        )}
+        <a href={`https://anilist.co/anime/${anime.anilist_id}`} target="_blank" rel="noreferrer">
+          AniList <ExternalLinkIcon />
+        </a>
+      </div>
+    </article>
+  );
 }
 
-export default function AiringClient({ initialGroups, initialSeason, initialYear, initialSort, initialError }) {
+function Options({ options, value, onSelect, label, icon, align = 'right' }) {
+  const active = options.find((option) => option.key === value);
+  return (
+    <Dropdown
+      styles={styles}
+      label={`${label} ${active.label}`}
+      align={align}
+      trigger={
+        <>
+          {icon}
+          <span>{active.label}</span>
+        </>
+      }
+    >
+      {(close) =>
+        options.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            aria-pressed={option.key === value}
+            onClick={() => {
+              if (option.key !== value) onSelect(option.key);
+              close();
+            }}
+          >
+            {option.label}
+          </button>
+        ))
+      }
+    </Dropdown>
+  );
+}
+
+// Keep local filters and loaded pages while changing sort order.
+function changeSort(key) {
+  const href = key === 'popularity' ? '/airing' : `/airing?sort=${key}`;
+  window.history.pushState(null, '', href);
+}
+
+function matches(anime, query) {
+  return [
+    anime.title,
+    anime.title_romaji,
+    anime.title_english,
+    anime.title_native,
+    ...(anime.genres || []),
+    ...(anime.studios || []),
+  ].some((value) => value?.toLowerCase().includes(query));
+}
+
+export default function AiringClient({ initialGroups, initialSeason, initialYear, initialError }) {
   const [groups, setGroups] = useState(initialGroups || []);
   const [season, setSeason] = useState(initialSeason || '');
   const [year, setYear] = useState(initialYear || '');
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('all');
   const [loadingMoreKey, setLoadingMoreKey] = useState(null);
   const [error, setError] = useState(initialError || '');
-  const [pendingRequestIds, setPendingRequestIds] = useState({});
-  const sortRef = useRef(null);
-  const sortToggleRef = useRef(null);
-  const sortKey = normalizeAiringSort(initialSort);
-
-  useEffect(() => {
-    function handleKeyDown(event) {
-      if (event.key !== 'Escape' || !sortToggleRef.current?.checked) return;
-      sortToggleRef.current.checked = false;
-      if (sortRef.current?.contains(document.activeElement)) document.activeElement.blur();
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
+  const sortKey = normalizeAiringSort(useSearchParams().get('sort'));
 
   async function loadMore(group) {
     if (!group?.pageInfo?.hasNextPage || loadingMoreKey) return;
@@ -92,7 +194,9 @@ export default function AiringClient({ initialGroups, initialSeason, initialYear
 
     try {
       const nextPage = Number(group.pageInfo.currentPage || 1) + 1;
-      const res = await fetch(`/api/airing?category=${encodeURIComponent(group.key)}&page=${nextPage}`, { cache: 'no-store' });
+      const res = await fetch(`/api/airing?category=${encodeURIComponent(group.key)}&page=${nextPage}`, {
+        cache: 'no-store',
+      });
       const data = await res.json();
 
       if (!res.ok) {
@@ -101,15 +205,17 @@ export default function AiringClient({ initialGroups, initialSeason, initialYear
 
       setSeason(data.season || season);
       setYear(data.year || year);
-      setGroups(current => current.map(currentGroup => (
-        currentGroup.key === group.key
-          ? {
-            ...currentGroup,
-            pageInfo: data.category?.pageInfo || data.pageInfo || null,
-            anime: [...currentGroup.anime, ...(data.category?.anime || data.anime || [])],
-          }
-          : currentGroup
-      )));
+      setGroups((current) =>
+        current.map((currentGroup) =>
+          currentGroup.key === group.key
+            ? {
+                ...currentGroup,
+                pageInfo: data.category?.pageInfo || data.pageInfo || null,
+                anime: [...currentGroup.anime, ...(data.category?.anime || data.anime || [])],
+              }
+            : currentGroup
+        )
+      );
     } catch (loadError) {
       console.error(loadError);
       setError(loadError.message || 'Could not load more airing anime.');
@@ -118,224 +224,121 @@ export default function AiringClient({ initialGroups, initialSeason, initialYear
     }
   }
 
-  function beginRequest(animeId) {
-    setPendingRequestIds(current => ({ ...current, [animeId]: true }));
-  }
-
-  function undoRequest(animeId) {
-    setPendingRequestIds(current => {
-      const { [animeId]: _removed, ...remaining } = current;
-      return remaining;
-    });
-  }
-
-  const filteredGroups = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return groups;
-
-    return groups.map(group => ({
-      ...group,
-      anime: group.anime.filter(item => [
-        item.title,
-        item.title_romaji,
-        item.title_english,
-        item.title_native,
-        ...(item.genres || []),
-        ...(item.studios || []),
-      ].filter(Boolean).some(value => String(value).toLowerCase().includes(trimmed))),
-    }));
-  }, [groups, query]);
-
-  const sortedGroups = useMemo(() => filteredGroups.map(group => ({
-    ...group,
-    anime: sortAnime(group.anime, sortKey),
-  })), [filteredGroups, sortKey]);
-
-  const shownCount = sortedGroups.reduce((total, group) => total + group.anime.length, 0);
-  const activeSort = AIRING_SORT_OPTIONS.find(option => option.key === sortKey) || AIRING_SORT_OPTIONS[0];
-
-  const heading = season && year
-    ? `${SEASON_NAMES[season] || season} ${year} Airing`
-    : 'Airing Anime';
+  const visibleGroups = useMemo(() => {
+    const filter = query.trim().toLowerCase();
+    return groups
+      .filter((group) => category === 'all' || category === group.key)
+      .map((group) => ({
+        ...group,
+        anime: sortAnime(filter ? group.anime.filter((item) => matches(item, filter)) : group.anime, sortKey),
+      }))
+      .filter((group) => group.anime.length);
+  }, [groups, query, category, sortKey]);
+  const categories = [
+    { key: 'all', label: 'All' },
+    ...groups.map((group) => ({
+      key: group.key,
+      label: GROUP_NAMES[group.key] || group.label,
+    })),
+  ];
+  const count = visibleGroups.reduce((sum, group) => sum + group.anime.length, 0);
+  const heading = season && year ? `${SEASON_NAMES[season] || season} ${year} Airing` : 'Airing Anime';
 
   return (
-    <div className="airing-page">
-      <div className="airing-header">
-        <div>
-          <p className="airing-kicker">Airing</p>
-          <h1>{heading}</h1>
-        </div>
-        <div className="airing-header-actions">
-          <div className="airing-count">
-            {`${shownCount} shown`}
-          </div>
-          <div className="airing-sort" ref={sortRef}>
-            <input
-              ref={sortToggleRef}
-              className="airing-sort-toggle"
-              id="airing-sort-toggle"
-              type="checkbox"
-              aria-label={`Sort airing anime. Current sort: ${activeSort.label}`}
-            />
-            <label
-              className="airing-sort-button"
-              htmlFor="airing-sort-toggle"
-              title="Sort"
-              role="button"
-              aria-haspopup="menu"
-              aria-controls="airing-sort-menu"
+    <div className="browse-page">
+      <header className="browse-header">
+        <h1>{heading}</h1>
+        <label className="browse-search-wrap">
+          <SearchIcon />
+          <span className="sr-only">Filter by title, genre, or studio</span>
+          <input
+            className="browse-search"
+            type="search"
+            placeholder="Filter by title, genre, or studio…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      </header>
+      <div className={styles.toolbar}>
+        <div className={styles.categories} role="group" aria-label="Airing categories">
+          {categories.map((group) => (
+            <button
+              key={group.key}
+              type="button"
+              aria-pressed={category === group.key}
+              onClick={() => setCategory(group.key)}
             >
-              <span className="airing-sort-icon" aria-hidden="true" />
-              <span>{activeSort.label}</span>
-              <span className="airing-sort-caret" aria-hidden="true" />
-            </label>
-            <label
-              className="airing-sort-backdrop"
-              htmlFor="airing-sort-toggle"
-              aria-hidden="true"
-            />
-            <div id="airing-sort-menu" className="airing-sort-menu" role="menu">
-              {AIRING_SORT_OPTIONS.map(option => (
-                <Link
-                  key={option.key}
-                  className={option.key === sortKey ? 'active' : ''}
-                  href={sortHrefFor(option.key)}
-                  aria-current={option.key === sortKey ? 'true' : undefined}
-                  role="menuitemradio"
-                  aria-checked={option.key === sortKey}
-                >
-                  {option.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="airing-toolbar">
-        <input
-          className="airing-search"
-          type="text"
-          placeholder="Filter by title, genre, or studio..."
-          value={query}
-          onChange={event => {
-            setQuery(event.target.value);
-            setPendingRequestIds({});
-          }}
-        />
-      </div>
-
-      {error && (
-        <div className="request-alert error">{error}</div>
-      )}
-
-      {shownCount === 0 && !error ? (
-        <div className="empty-state">
-          <div className="icon">A-Z</div>
-          <h3>No airing anime found</h3>
-          <p>Try a different filter.</p>
-        </div>
-      ) : (
-        <div className="airing-sections">
-          {sortedGroups.map(group => (
-            <section key={group.key} className="airing-section">
-              <div className="airing-section-header">
-                <h2>{group.label}</h2>
-                <span>{group.anime.length}</span>
-              </div>
-
-              {group.anime.length === 0 ? (
-                <div className="airing-empty-section">No titles found</div>
-              ) : (
-                <>
-                  <div className="airing-grid">
-                    {group.anime.map(item => (
-                      <article key={item.anilist_id} className="airing-card">
-                        <img
-                          className="airing-card-poster"
-                          src={posterSrc(item.cover_image)}
-                          alt={titleFor(item)}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                        <div className="airing-card-copy">
-                          <div className="airing-title-row">
-                            <h2>{titleFor(item)}</h2>
-                            <span>{releaseStatusText(item)}</span>
-                          </div>
-                          {item.title_romaji && item.title_romaji !== titleFor(item) && (
-                            <p className="airing-romaji">{item.title_romaji}</p>
-                          )}
-                          <div className="airing-meta">
-                            {metaFor(item) && <span>{metaFor(item)}</span>}
-                            {item.studios?.[0] && <span>{item.studios[0]}</span>}
-                          </div>
-                          {item.description && <p className="airing-description">{item.description}</p>}
-                          {item.genres?.length > 0 && (
-                            <div className="airing-genres">
-                              {item.genres.slice(0, 4).map(genre => (
-                                <span key={genre}>{genre}</span>
-                              ))}
-                            </div>
-                          )}
-                          <div className="airing-actions">
-                            {pendingRequestIds[item.anilist_id] ? (
-                              <>
-                                <Link
-                                  className="btn btn-primary btn-sm"
-                                  href={`/request?q=${encodeURIComponent(requestTitleFor(item))}`}
-                                >
-                                  Confirm
-                                </Link>
-                                <button
-                                  className="btn btn-secondary btn-sm"
-                                  type="button"
-                                  onClick={() => undoRequest(item.anilist_id)}
-                                >
-                                  Undo
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                className="btn btn-primary btn-sm"
-                                type="button"
-                                onClick={() => beginRequest(item.anilist_id)}
-                              >
-                                Request
-                              </button>
-                            )}
-                            <a
-                              className="btn btn-secondary btn-sm"
-                              href={`https://anilist.co/anime/${item.anilist_id}`}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              AniList
-                            </a>
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-
-                  {group.pageInfo?.hasNextPage && !query.trim() && (
-                    <div className="airing-load-more">
-                      <button
-                        className="btn btn-secondary"
-                        type="button"
-                        disabled={Boolean(loadingMoreKey)}
-                        onClick={() => loadMore(group)}
-                      >
-                        {loadingMoreKey === group.key ? 'Loading...' : `Load More ${group.label}`}
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </section>
+              {group.label}
+            </button>
           ))}
         </div>
+        <span className={styles.count} role="status">
+          {count} {count === 1 ? 'title' : 'titles'}
+        </span>
+        <div className={styles.mobileCategory}>
+          <Options
+            options={categories}
+            value={category}
+            onSelect={setCategory}
+            align="left"
+            label="Airing category"
+            icon={<FilterIcon />}
+          />
+        </div>
+        <Options
+          options={AIRING_SORT_OPTIONS}
+          value={sortKey}
+          onSelect={changeSort}
+          label="Sort airing anime by"
+          icon={<SortIcon />}
+        />
+      </div>
+      {error && (
+        <div className="request-alert error" role="alert">
+          {error}
+        </div>
       )}
+      {!count && !error && (
+        <div className="empty-state">
+          <SearchIcon className="icon" />
+          <h3>No airing anime found</h3>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setQuery('');
+              setCategory('all');
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+      )}
+      {visibleGroups.map((group) => (
+        <section key={group.key} className={styles.section}>
+          <h2>{GROUP_NAMES[group.key] || group.label}</h2>
+          <div className={styles.grid}>
+            {group.anime.map((item) => (
+              <AiringCard key={item.anilist_id} anime={item} />
+            ))}
+          </div>
+          {group.pageInfo?.hasNextPage && !query.trim() && (
+            <div className={styles.more}>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                disabled={Boolean(loadingMoreKey)}
+                onClick={() => loadMore(group)}
+              >
+                {loadingMoreKey === group.key
+                  ? 'Loading…'
+                  : `Load more ${GROUP_NAMES[group.key] || group.label}`}
+              </button>
+            </div>
+          )}
+        </section>
+      ))}
     </div>
   );
 }

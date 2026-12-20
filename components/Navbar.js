@@ -1,11 +1,11 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useRouter } from 'next/navigation';
-import { CloseIcon, MenuIcon, SearchIcon } from './Icons';
+import Image from 'next/image';
+import { usePathname, useRouter } from 'next/navigation';
+import { BookmarkIcon, CloseIcon, MenuIcon, SearchIcon, SettingsIcon } from './Icons';
 import { fetchJson } from '../lib/client-api';
-import { posterSrc } from '../lib/artwork';
+import { CardPoster } from './AnimeCard';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -22,6 +22,7 @@ export default function Navbar() {
   const firstNavLinkRef = useRef(null);
   const shouldFocusFirstNavLinkRef = useRef(false);
   const searchRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     function handlePointerDown(e) {
@@ -34,6 +35,20 @@ export default function Navbar() {
     }
 
     function handleKeyDown(e) {
+      if (
+        e.key === '/' &&
+        !e.defaultPrevented &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.target.isContentEditable &&
+        !e.target.closest?.('input, textarea, select, [role="dialog"]') &&
+        !document.fullscreenElement
+      ) {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
       if (e.key === 'Escape') {
         const menuWasOpen = navRef.current?.querySelector('.navbar-links.is-open');
         setShowDropdown(false);
@@ -52,6 +67,8 @@ export default function Navbar() {
 
   useEffect(() => {
     setIsMenuOpen(false);
+    setShowDropdown(false);
+    setQuery('');
   }, [pathname]);
 
   useEffect(() => {
@@ -64,6 +81,7 @@ export default function Navbar() {
   useEffect(() => {
     const trimmedQuery = query.trim();
     if (!trimmedQuery) {
+      setActiveResult(-1);
       setResults([]);
       setShowDropdown(false);
       setSearchLoading(false);
@@ -73,12 +91,15 @@ export default function Navbar() {
 
     const controller = new AbortController();
     setSearchLoading(true);
+    setResults([]);
     setSearchError('');
     setActiveResult(-1);
     setShowDropdown(true);
     const timer = window.setTimeout(async () => {
       try {
-        const data = await fetchJson(`/api/search?q=${encodeURIComponent(trimmedQuery)}`, { signal: controller.signal });
+        const data = await fetchJson(`/api/search?q=${encodeURIComponent(trimmedQuery)}`, {
+          signal: controller.signal,
+        });
         setResults(data.anime || []);
       } catch (error) {
         if (error.name !== 'AbortError') {
@@ -100,33 +121,52 @@ export default function Navbar() {
     if (!result) return;
     setShowDropdown(false);
     setQuery('');
+    inputRef.current?.blur();
     router.push(`/anime/${result.id}`);
   }
 
   function handleSearchKeyDown(event) {
+    if (event.nativeEvent.isComposing || !query.trim()) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (showDropdown && results[activeResult]) {
+        openResult(results[activeResult]);
+      } else {
+        setShowDropdown(false);
+        setQuery('');
+        inputRef.current?.blur();
+        router.push(`/browse?q=${encodeURIComponent(query.trim())}`);
+      }
+      return;
+    }
     if (!showDropdown) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveResult(current => Math.min(results.length - 1, current + 1));
+      setActiveResult((current) => Math.min(results.length - 1, current + 1));
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveResult(current => Math.max(-1, current - 1));
-    } else if (event.key === 'Enter' && activeResult >= 0) {
-      event.preventDefault();
-      openResult(results[activeResult]);
+      setActiveResult((current) => Math.max(-1, current - 1));
     }
   }
 
+  useEffect(() => {
+    if (activeResult >= 0 && showDropdown) {
+      searchRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeResult, showDropdown]);
+
   const navLinks = [
     { href: '/', label: 'Home' },
-    { href: '/airing', label: 'Airing' },
     { href: '/browse', label: 'Browse' },
+    { href: '/airing', label: 'Airing' },
     { href: '/anime-index', label: 'Index', reload: true },
     { href: '/request', label: 'Request', reload: true },
-    { href: '/watchlist', label: 'Watchlist' },
-    { href: '/admin', label: 'Admin' },
+    { href: '/watchlist', label: 'Watchlist', mobileOnly: true },
+    { href: '/admin', label: 'Admin', mobileOnly: true },
   ];
+  const inMyLists = pathname === '/watchlist' || pathname === '/history';
   const isActive = (link) => {
+    if (link.href === '/watchlist') return inMyLists;
     if (link.href === '/anime-index') {
       return pathname === '/anime-index' || pathname === '/index';
     }
@@ -134,16 +174,14 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="navbar" ref={navRef}>
-      <Link href="/" className="navbar-logo">
-        <span>cult</span><span className="navbar-logo-anime">Anime</span>
+    <nav className="navbar" ref={navRef} aria-label="Primary navigation">
+      <Link href="/" className="navbar-logo" aria-label="CultAnime">
+        <Image src="/icon.svg" alt="" width={38} height={38} unoptimized />
+        <span>cult</span>
+        <span className="navbar-logo-anime">Anime</span>
       </Link>
-      <div
-        id="navbar-main-links"
-        className={`navbar-links${isMenuOpen ? ' is-open' : ''}`}
-        aria-label="Primary navigation"
-      >
-        {navLinks.map(l => (
+      <div id="navbar-main-links" className={`navbar-links${isMenuOpen ? ' is-open' : ''}`}>
+        {navLinks.map((l) =>
           l.reload ? (
             <a
               key={l.href}
@@ -159,37 +197,66 @@ export default function Navbar() {
               key={l.href}
               ref={l.href === '/' ? firstNavLinkRef : undefined}
               href={l.href}
-              className={isActive(l) ? 'active' : ''}
+              className={`${l.mobileOnly ? 'navbar-mobile-link' : ''}${isActive(l) ? ' active' : ''}`}
               aria-current={isActive(l) ? 'page' : undefined}
               onClick={() => setIsMenuOpen(false)}
             >
               {l.label}
             </Link>
           )
-        ))}
+        )}
       </div>
-      <div className="navbar-search" ref={searchRef}>
-        <span className="search-icon"><SearchIcon /></span>
+      <div
+        className="navbar-search"
+        ref={searchRef}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setShowDropdown(false);
+        }}
+      >
+        <span className="search-icon">
+          <SearchIcon />
+        </span>
         <input
-          type="search" placeholder="Search anime..." aria-label="Search anime"
+          ref={inputRef}
+          aria-keyshortcuts="/"
+          type="search"
+          placeholder="Search anime..."
+          aria-label="Search anime"
           role="combobox"
           aria-autocomplete="list"
-          aria-controls="navbar-search-results"
+          aria-controls={showDropdown ? 'navbar-search-results' : undefined}
           aria-expanded={showDropdown}
-          aria-activedescendant={activeResult >= 0 ? `navbar-search-result-${results[activeResult]?.id}` : undefined}
-          value={query} onChange={e => setQuery(e.target.value)}
+          aria-activedescendant={
+            showDropdown && results[activeResult]
+              ? `navbar-search-result-${results[activeResult].id}`
+              : undefined
+          }
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleSearchKeyDown}
           onFocus={() => {
             setIsMenuOpen(false);
-            if (results.length > 0) setShowDropdown(true);
+            if (query.trim()) setShowDropdown(true);
           }}
         />
+        {!query && <kbd aria-hidden="true">/</kbd>}
         {showDropdown && (
-          <div id="navbar-search-results" className="search-dropdown" role="listbox" aria-label="Anime search results">
+          <div
+            id="navbar-search-results"
+            className="search-dropdown"
+            role="listbox"
+            aria-label="Anime search results"
+          >
             {searchLoading && <p className="search-dropdown-status">Searching…</p>}
-            {!searchLoading && searchError && <p className="search-dropdown-status search-dropdown-error">Search is unavailable. Try again.</p>}
-            {!searchLoading && !searchError && results.length === 0 && <p className="search-dropdown-status">No anime found.</p>}
-            {results.map(a => (
+            {!searchLoading && searchError && (
+              <p className="search-dropdown-status search-dropdown-error">
+                Search is unavailable. Try again.
+              </p>
+            )}
+            {!searchLoading && !searchError && results.length === 0 && (
+              <p className="search-dropdown-status">No anime found.</p>
+            )}
+            {results.map((a) => (
               <Link
                 key={a.id}
                 id={`navbar-search-result-${a.id}`}
@@ -197,18 +264,39 @@ export default function Navbar() {
                 role="option"
                 aria-selected={results[activeResult]?.id === a.id}
                 className={`search-result${results[activeResult]?.id === a.id ? ' active' : ''}`}
-                onMouseEnter={() => setActiveResult(results.indexOf(a))}
-                onClick={() => { setShowDropdown(false); setQuery(''); }}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setShowDropdown(false);
+                  setQuery('');
+                  inputRef.current?.blur();
+                }}
               >
-                <img src={posterSrc(a.cover_image)} alt="" />
+                <CardPoster anime={a} width={36} height={54} />
                 <div className="search-result-info">
                   <h4>{a.title}</h4>
-                  <p>{a.episodes_total ? `${a.episodes_total} eps` : ''} {a.year ? `• ${a.year}` : ''}</p>
+                  <p>
+                    {[a.format === 'MOVIE' ? 'Movie' : a.episode_count && `${a.episode_count} EP`, a.year]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
                 </div>
               </Link>
             ))}
           </div>
         )}
+      </div>
+      <div className="navbar-tools">
+        <Link href="/watchlist" aria-current={inMyLists ? 'page' : undefined}>
+          <BookmarkIcon /> Watchlist
+        </Link>
+        <Link
+          href="/admin"
+          aria-label="Admin"
+          title="Admin"
+          aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
+        >
+          <SettingsIcon />
+        </Link>
       </div>
       <button
         ref={menuButtonRef}
@@ -220,7 +308,7 @@ export default function Navbar() {
         onClick={(event) => {
           setShowDropdown(false);
           const openedWithKeyboard = event.detail === 0;
-          setIsMenuOpen(current => {
+          setIsMenuOpen((current) => {
             const next = !current;
             shouldFocusFirstNavLinkRef.current = next && openedWithKeyboard;
             return next;
