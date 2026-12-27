@@ -31,10 +31,8 @@ import {
 
 const STALL_RECOVERY_DELAY_MS = 12000;
 const PLAYBACK_WATCHDOG_INTERVAL_MS = 4000;
-const PLAYBACK_WATCHDOG_PAUSED_MS = 8000;
 const PLAYBACK_WATCHDOG_STUCK_MS = 18000;
 const PLAYBACK_RELOAD_RESET_MS = 60000;
-const USER_PLAYBACK_ACTION_GRACE_MS = 2000;
 const MAX_AUTOMATIC_STREAM_RELOADS = 4;
 const PENDING_PLAYER_EVENTS_KEY = 'cultanime.pendingPlayerEvents';
 const MAX_PENDING_PLAYER_EVENTS = 20;
@@ -496,6 +494,7 @@ function createPlaybackRecovery({
   reasonPrefix = '',
   automaticStreamReloadsRef,
   playbackResumeTimeRef,
+  playOnStreamReadyRef,
   onReload,
   onReloadLimit,
   recoverStallInPlace = null,
@@ -509,8 +508,6 @@ function createPlaybackRecovery({
   let deferredReloadRequest = null;
   let stallRecoveryAttempts = 0;
   let hasPlayed = false;
-  let userPaused = false;
-  let lastUserPlaybackActionAt = 0;
   let lastObservedTime = Number(video.currentTime) || 0;
   let lastPlaybackMovementAt = Date.now();
 
@@ -592,6 +589,10 @@ function createPlaybackRecovery({
       return;
     }
 
+    // A reload can run before the queued pause event. Read the live state
+    // unless a media failure itself stopped playback or it hasn't started.
+    if (hasPlayed && !video.error) playOnStreamReadyRef.current = !video.paused;
+
     automaticStreamReloadsRef.current += 1;
     reportPlayerEvent('stream-reload', {
       ...streamLogContext,
@@ -605,10 +606,10 @@ function createPlaybackRecovery({
 
   const scheduleStallRecovery = (trigger = 'stall') => {
     clearStallTimer();
-    if (video.ended || video.paused || userPaused || document.hidden) return;
+    if (video.ended || video.paused || document.hidden) return;
 
     stallTimer = window.setTimeout(() => {
-      if (!isActive() || video.ended || video.paused || userPaused || document.hidden) {
+      if (!isActive() || video.ended || video.paused || document.hidden) {
         return;
       }
 
@@ -629,10 +630,6 @@ function createPlaybackRecovery({
         requestSourceReload(`${reasonPrefix}stall-timeout`, { trigger, attempt: stallRecoveryAttempts });
       }
     }, STALL_RECOVERY_DELAY_MS);
-  };
-
-  const markUserPlaybackAction = () => {
-    lastUserPlaybackActionAt = Date.now();
   };
 
   const handleStallEvent = event => {
@@ -657,10 +654,6 @@ function createPlaybackRecovery({
     scheduleStallRecovery(event.type);
   };
 
-  const handleVideoPlay = () => {
-    userPaused = false;
-  };
-
   const handleBufferHealthy = () => {
     clearStallTimer();
     markPlaybackProgress();
@@ -670,7 +663,6 @@ function createPlaybackRecovery({
 
   const handlePlaybackHealthy = () => {
     hasPlayed = true;
-    userPaused = false;
     handleBufferHealthy();
   };
 
@@ -694,30 +686,16 @@ function createPlaybackRecovery({
   };
 
   const handleVideoPause = () => {
-    if (!isActive() || video.ended) return;
-
     clearStallTimer();
+    if (!isActive() || !video.paused || video.ended || video.error) return;
 
-    if (Date.now() - lastUserPlaybackActionAt <= USER_PLAYBACK_ACTION_GRACE_MS) {
-      userPaused = true;
-      reportPlayerEvent('video-paused-by-user', {
-        ...streamLogContext,
-        ...playerContext,
-      });
-      return;
-    }
-
-    if (!hasPlayed || document.hidden) return;
-
-    stallTimer = window.setTimeout(() => {
-      if (isActive() && video.paused && !video.ended && !userPaused && !document.hidden) {
-        reportPlayerEvent('unexpected-video-pause', {
-          ...streamLogContext,
-          ...playerContext,
-        });
-        requestSourceReload(`${reasonPrefix}unexpected-pause`);
-      }
-    }, 3000);
+    // Native fullscreen and system controls can pause without a page input
+    // event. Keep the frame loaded and preserve the pause across real retries.
+    playOnStreamReadyRef.current = false;
+    reportPlayerEvent('video-paused-by-user', {
+      ...streamLogContext,
+      ...playerContext,
+    });
   };
 
   const handleVideoError = () => {
@@ -742,20 +720,10 @@ function createPlaybackRecovery({
     }
     if (wasRemotePlayback) {
       wasRemotePlayback = false;
-      userPaused = video.paused;
       markPlaybackProgress();
     }
-    if (!isActive() || !hasPlayed || userPaused || video.ended || video.seeking || document.hidden) {
+    if (!isActive() || !hasPlayed || video.paused || video.ended || video.seeking || document.hidden) {
       markPlaybackProgress();
-      return;
-    }
-
-    if (video.paused) {
-      if (Date.now() - lastPlaybackMovementAt >= PLAYBACK_WATCHDOG_PAUSED_MS) {
-        requestSourceReload(`${reasonPrefix}watchdog-paused`, {
-          stalledMs: Date.now() - lastPlaybackMovementAt,
-        });
-      }
       return;
     }
 
@@ -778,11 +746,7 @@ function createPlaybackRecovery({
 
   video.addEventListener('waiting', handleStallEvent);
   video.addEventListener('stalled', handleStallEvent);
-  const interactionTarget = video.closest('[data-cultanime-player]') || video;
-  interactionTarget.addEventListener('pointerdown', markUserPlaybackAction, true);
-  interactionTarget.addEventListener('click', markUserPlaybackAction, true);
-  document.addEventListener('keydown', markUserPlaybackAction, true);
-  video.addEventListener('play', handleVideoPlay);
+  video.addEventListener('play', markPlaybackProgress);
   video.addEventListener('pause', handleVideoPause);
   video.addEventListener('playing', handlePlaybackHealthy);
   video.addEventListener('canplay', handleBufferHealthy);
@@ -797,10 +761,7 @@ function createPlaybackRecovery({
     clearReloadBudgetResetTimer();
     video.removeEventListener('waiting', handleStallEvent);
     video.removeEventListener('stalled', handleStallEvent);
-    interactionTarget.removeEventListener('pointerdown', markUserPlaybackAction, true);
-    interactionTarget.removeEventListener('click', markUserPlaybackAction, true);
-    document.removeEventListener('keydown', markUserPlaybackAction, true);
-    video.removeEventListener('play', handleVideoPlay);
+    video.removeEventListener('play', markPlaybackProgress);
     video.removeEventListener('pause', handleVideoPause);
     video.removeEventListener('playing', handlePlaybackHealthy);
     video.removeEventListener('canplay', handleBufferHealthy);
@@ -1425,6 +1386,7 @@ export default function WatchPage() {
             streamLogContext,
             playerContext: { player: 'native-hls' },
             reasonPrefix: 'native-',
+            playOnStreamReadyRef,
             automaticStreamReloadsRef,
             playbackResumeTimeRef,
             onReload: handleStreamReload,
@@ -1475,6 +1437,7 @@ export default function WatchPage() {
             isRemotePlayback: isCasting,
             reportPlayerEvent,
             streamLogContext,
+            playOnStreamReadyRef,
             automaticStreamReloadsRef,
             playbackResumeTimeRef,
             onReload: handleStreamReload,

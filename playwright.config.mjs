@@ -16,8 +16,8 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     {
       name: 'mobile-webkit',
-      testMatch: 'skip-segments.spec.js',
-      grep: /mobile skipping|eight-second prompts/,
+      testMatch: ['skip-segments.spec.js', 'player.spec.js'],
+      grep: /mobile skipping|eight-second prompts|native pause/,
       use: { ...devices['iPhone 13'] },
     },
   ],

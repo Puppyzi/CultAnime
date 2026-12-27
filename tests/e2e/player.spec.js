@@ -93,6 +93,38 @@ test('plays HLS with Video.js, resumes history, and honors a deliberate pause', 
   expect(state.errors).toEqual([]);
 });
 
+test('native pause keeps the episode loaded until the viewer resumes', async ({ page }) => {
+  const state = await preparePlayer(page);
+  const video = await openPlayer(page);
+  if (await video.evaluate((el) => el.paused)) {
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+  }
+
+  // Let playback advance beyond the old two-second input window. Native
+  // fullscreen and system controls can pause without any page input event.
+  const start = await video.evaluate((el) => el.currentTime);
+  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeGreaterThan(start + 2);
+  const count = state.streams.length;
+  const position = await video.evaluate((el) => {
+    el.pause();
+    return el.currentTime;
+  });
+
+  // Cover both the old three-second reload and the eight-second watchdog
+  // threshold, including a full four-second polling interval.
+  await page.waitForTimeout(12500);
+  expect(state.streams).toHaveLength(count);
+  expect(state.sessions.some((session) => session?.action === 'stop')).toBe(false);
+  expect(await video.evaluate((el) => el.paused)).toBe(true);
+  expect(await video.evaluate((el) => el.readyState)).toBeGreaterThanOrEqual(2);
+  expect(await video.evaluate((el) => el.currentTime)).toBeCloseTo(position, 1);
+
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeGreaterThan(position + 0.5);
+  expect(state.streams).toHaveLength(count);
+  expect(state.errors).toEqual([]);
+});
+
 test('switches soft subtitles off and on without restarting the stream', async ({ page }, testInfo) => {
   const state = await preparePlayer(page);
   const video = await openPlayer(page);
@@ -207,6 +239,24 @@ test('recovers a media error at the saved position without replacing the player'
   await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThanOrEqual(7);
   expect(await originalVideo.evaluate((element) => element === document.querySelector('video'))).toBe(true);
   expect(state.sessions.some((session) => session.action === 'stop')).toBe(true);
+
+  // An error can request a new source before the pause event is delivered.
+  if (await video.evaluate((el) => el.paused)) {
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+  }
+  const resumedAt = await video.evaluate((el) => el.currentTime);
+  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeGreaterThan(resumedAt + 0.2);
+  const beforeRetry = state.streams.length;
+  const pausedAt = await video.evaluate((el) => {
+    el.pause();
+    const position = el.currentTime;
+    el.dispatchEvent(new Event('error'));
+    return position;
+  });
+  await expect.poll(() => state.streams.length).toBeGreaterThan(beforeRetry);
+  await expect.poll(() => video.evaluate((el) => el.readyState)).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeCloseTo(pausedAt, 0);
+  expect(await video.evaluate((el) => el.paused)).toBe(true);
   expect(state.errors).toEqual([]);
 });
 
